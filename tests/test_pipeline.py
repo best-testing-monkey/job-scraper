@@ -237,7 +237,7 @@ def test_run_with_robots_disallowed_but_ignored(tmp_path: Path) -> None:
 def test_list_sites_command() -> None:
     result = subprocess.run(
         [sys.executable, "-m", "job_scraper", "list-sites"],
-        cwd="/media/baz/MonkeyWorks/PycharmProjects/job-hunter/scraper",
+        cwd=str(Path(__file__).resolve().parents[1]),
         capture_output=True,
         text=True,
     )
