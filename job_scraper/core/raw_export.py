@@ -1,5 +1,4 @@
-from pathlib import Path
-
+import jobstore
 from job_scraper.core.markdown_export import slugify
 from job_scraper.core.models import JobPosting
 
@@ -15,7 +14,7 @@ def write(posting: JobPosting, page: bytes, raw_dir: str, ext: str = "html") -> 
     written. Kept alongside (not instead of) the parsed markdown so future
     fields can be re-extracted by reprocessing what's on disk, without a
     new web request."""
-    site_dir = Path(raw_dir) / posting.site_id
+    site_dir = jobstore.path(raw_dir) / posting.site_id
     site_dir.mkdir(parents=True, exist_ok=True)
 
     file_path = site_dir / filename_for(posting, ext)

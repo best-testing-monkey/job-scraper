@@ -8,6 +8,10 @@ import sys
 import time
 from pathlib import Path
 
+import jobstore
+from jobstore.files import staged
+
+from job_scraper.core.db import JobRepository
 from job_scraper.core.markdown_export import (
     screenshot_relpath,
     set_screenshot_line,
@@ -22,16 +26,17 @@ _SOURCE_RE = re.compile(r"^- Source:\s*(.+)$", re.MULTILINE)
 
 def _stale_stems(site_id: str, db_path: str | None) -> set[str]:
     """Return markdown stems of jobs marked stale in the DB (read-only)."""
-    if not db_path or not Path(db_path).is_file():
-        return set()
-    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-    try:
-        rows = conn.execute(
-            "SELECT listing_id, title FROM jobs WHERE site_id = ? AND is_stale = 1",
-            (site_id,),
-        ).fetchall()
-    finally:
-        conn.close()
+    query = "SELECT listing_id, title FROM jobs WHERE site_id = ? AND is_stale = 1"
+    if db_path and "://" in db_path:
+        rows = JobRepository(db_path).conn.execute(query, (site_id,)).fetchall()
+    else:
+        if not db_path or not Path(db_path).is_file():
+            return set()
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            rows = conn.execute(query, (site_id,)).fetchall()
+        finally:
+            conn.close()
     return {f"{site_id}-{lid}-{slugify(title)}" for lid, title in rows}
 
 
@@ -69,7 +74,7 @@ scraper marked stale are skipped (``skipped_stale``).
     stale_stems = (
         set() if include_stale else _stale_stems(site_id, db_path)
     )
-    md_files = sorted(Path(jobs_dir).glob(f"{site_id}-*.md"))
+    md_files = sorted(jobstore.path(jobs_dir).glob(f"{site_id}-*.md"))
 
     if selector is None:
         counts["skipped_no_selector"] = len(md_files)
@@ -80,7 +85,7 @@ scraper marked stale are skipped (``skipped_stale``).
         if stem in stale_stems:
             counts["skipped_stale"] += 1
             continue
-        png = Path(screenshots_dir) / f"{stem}.png"
+        png = jobstore.path(screenshots_dir) / f"{stem}.png"
         match = _SOURCE_RE.search(md.read_text())
         if not match:
             counts["failed"] += 1
@@ -93,17 +98,18 @@ scraper marked stale are skipped (``skipped_stale``).
             time.sleep(delay)
         counts["attempted"] += 1
         try:
-            ok = capture_element(
-                match.group(1).strip(),
-                selector,
-                str(png),
-                stealth=stealth,
-                hide_selectors=adapter.screenshot_hide_selectors,
-                pre_actions=adapter.screenshot_pre_actions,
-                skip_selectors=adapter.screenshot_skip_selectors,
-                min_height=adapter.screenshot_min_height,
-                gone_check=adapter.gone_check(),
-            )
+            with staged(png) as target:
+                ok = capture_element(
+                    match.group(1).strip(),
+                    selector,
+                    target,
+                    stealth=stealth,
+                    hide_selectors=adapter.screenshot_hide_selectors,
+                    pre_actions=adapter.screenshot_pre_actions,
+                    skip_selectors=adapter.screenshot_skip_selectors,
+                    min_height=adapter.screenshot_min_height,
+                    gone_check=adapter.gone_check(),
+                )
         except Exception as exc:  # noqa: BLE001 - one failure must not stop the run
             print(f"Screenshot failed for {md.name}: {exc}", file=sys.stderr)
             ok = False

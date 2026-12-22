@@ -1,20 +1,28 @@
 import json
 import re
-import sqlite3
 from collections.abc import Sequence
+
+import jobstore
 from job_scraper.core.models import JobPosting
 
 
 class JobRepository:
+    """The jobs table, in a local SQLite file or (given a database URL) in the
+    shared remote database."""
+
     def __init__(self, db_path: str) -> None:
         self.db_path = db_path
-        self.conn = sqlite3.connect(db_path)
+        self.remote = "://" in db_path
+        self.conn = jobstore.connect(db_path) if self.remote else jobstore.connect_sqlite(db_path)
+        # Remote only: {id: (site_id, listing_id, title, client, location)} of
+        # non-duplicate rows, so dedup does not download the table per posting.
+        self._dedup: dict[int, tuple] | None = None
         self._create_table()
 
     def _create_table(self) -> None:
-        self.conn.execute("""
+        self.conn.ddl("""
             CREATE TABLE IF NOT EXISTS jobs (
-                id INTEGER PRIMARY KEY,
+                id {pk},
                 site_id TEXT NOT NULL,
                 listing_id TEXT NOT NULL,
                 source_url TEXT NOT NULL,
@@ -29,31 +37,27 @@ class JobRepository:
                 last_seen_at TEXT NOT NULL,
                 is_stale INTEGER NOT NULL DEFAULT 0,
                 stale_since TEXT,
-                duplicate_of INTEGER REFERENCES jobs(id),
+                duplicate_of {bigint} REFERENCES jobs(id),
                 UNIQUE(site_id, listing_id)
             )
         """)
-        cols = [r[1] for r in self.conn.execute("PRAGMA table_info(jobs)")]
-        if "stale_since" not in cols:
+        if "stale_since" not in self.conn.columns("jobs"):
             self.conn.execute("ALTER TABLE jobs ADD COLUMN stale_since TEXT")
         self.conn.execute("UPDATE jobs SET duplicate_of = NULL WHERE duplicate_of = id")
-        self.conn.commit()
 
     def upsert(self, posting: JobPosting, seen_at: str) -> bool:
         """Insert or update the row for (posting.site_id, posting.listing_id).
         Returns True if this was a new row OR content_hash changed;
         False if nothing about the content changed."""
-        cursor = self.conn.cursor()
         content_hash = posting.content_hash()
 
-        cursor.execute(
+        row = self.conn.execute(
             "SELECT id, content_hash FROM jobs WHERE site_id = ? AND listing_id = ?",
             (posting.site_id, posting.listing_id),
-        )
-        row = cursor.fetchone()
+        ).fetchone()
 
         if row is None:
-            cursor.execute(
+            new_id = self.conn.execute(
                 """
                 INSERT INTO jobs (
                     site_id, listing_id, source_url, title, client, category,
@@ -61,6 +65,7 @@ class JobRepository:
                     posted_date, experience, skills, description, scrape_note,
                     extra_fields, content_hash, first_seen_at, last_seen_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                RETURNING id
                 """,
                 (
                     posting.site_id,
@@ -85,13 +90,13 @@ class JobRepository:
                     seen_at,
                     seen_at,
                 ),
-            )
-            self.conn.commit()
+            ).fetchone()[0]
+            self._remember(new_id, posting)
             return True
 
         existing_id, existing_hash = row
         if content_hash != existing_hash:
-            cursor.execute(
+            self.conn.execute(
                 """
                 UPDATE jobs
                 SET source_url = ?, title = ?, client = ?, category = ?,
@@ -125,14 +130,14 @@ class JobRepository:
                     posting.listing_id,
                 ),
             )
-            self.conn.commit()
+            if self._dedup is not None and existing_id in self._dedup:
+                self._remember(existing_id, posting)
             return True
 
-        cursor.execute(
+        self.conn.execute(
             "UPDATE jobs SET last_seen_at = ?, is_stale = 0, stale_since = NULL WHERE id = ?",
             (seen_at, existing_id),
         )
-        self.conn.commit()
         return False
 
     def mark_stale_not_seen_since(
@@ -142,19 +147,17 @@ class JobRepository:
         is earlier than run_started_at. If stale_on is given, also set
         stale_since (never overwriting an existing date).
         Returns the number of rows updated."""
-        cursor = self.conn.cursor()
         if stale_on is None:
-            cursor.execute(
+            cursor = self.conn.execute(
                 "UPDATE jobs SET is_stale = 1 WHERE site_id = ? AND last_seen_at < ?",
                 (site_id, run_started_at),
             )
         else:
-            cursor.execute(
+            cursor = self.conn.execute(
                 "UPDATE jobs SET is_stale = 1, stale_since = COALESCE(stale_since, ?) "
                 "WHERE site_id = ? AND last_seen_at < ?",
                 (stale_on, site_id, run_started_at),
             )
-        self.conn.commit()
         return cursor.rowcount
 
     def list_newly_stale(self, site_id: str, run_started_at: str) -> list[tuple[str, str]]:
@@ -181,27 +184,23 @@ class JobRepository:
             "UPDATE jobs SET is_stale = ?, stale_since = ? WHERE site_id = ? AND listing_id = ?",
             (is_stale, stale_since, site_id, listing_id),
         )
-        self.conn.commit()
 
     def set_stale_since(self, site_id: str, listing_id: str, stale_since: str | None) -> None:
         self.conn.execute(
             "UPDATE jobs SET stale_since = ? WHERE site_id = ? AND listing_id = ?",
             (stale_since, site_id, listing_id),
         )
-        self.conn.commit()
 
     def touch_seen(self, site_id: str, listing_ids: Sequence[str], seen_at: str) -> int:
         """Update last_seen_at for the given listing_ids without changing is_stale,
         stale_since or any content. Returns the number of rows updated."""
         if not listing_ids:
             return 0
-        cursor = self.conn.cursor()
         params = [(seen_at, site_id, lid) for lid in listing_ids]
-        cursor.executemany(
+        cursor = self.conn.executemany(
             "UPDATE jobs SET last_seen_at = ? WHERE site_id = ? AND listing_id = ?",
             params,
         )
-        self.conn.commit()
         return cursor.rowcount
 
     def find_duplicate(
@@ -216,18 +215,31 @@ class JobRepository:
         (title, client, location). Returns the matching row's id, or None if no match.
         Rows that are themselves duplicates (duplicate_of IS NOT NULL) are not matched against.
         The row with the given (site_id, listing_id) is never returned."""
-        cursor = self.conn.cursor()
-
         normalized_title = self._normalize_string(title)
         normalized_client = self._normalize_string(client) if client else None
         normalized_location = self._normalize_string(location) if location else None
 
-        cursor.execute(
-            "SELECT id, title, client, location FROM jobs WHERE duplicate_of IS NULL "
-            "AND NOT (site_id IS ? AND listing_id IS ?)",
-            (site_id, listing_id),
-        )
-        rows = cursor.fetchall()
+        if self.remote:
+            if self._dedup is None:
+                self._dedup = {
+                    r[0]: tuple(r[1:])
+                    for r in self.conn.execute(
+                        "SELECT id, site_id, listing_id, title, client, location "
+                        "FROM jobs WHERE duplicate_of IS NULL ORDER BY id"
+                    )
+                }
+            rows = [
+                (row_id, *row[2:])
+                for row_id, row in self._dedup.items()
+                if row[:2] != (site_id, listing_id)
+            ]
+        else:
+            eq = self.conn.null_safe_eq
+            rows = self.conn.execute(
+                "SELECT id, title, client, location FROM jobs WHERE duplicate_of IS NULL "
+                f"AND NOT (site_id {eq} ? AND listing_id {eq} ?)",
+                (site_id, listing_id),
+            ).fetchall()
 
         for row_id, row_title, row_client, row_location in rows:
             row_norm_title = self._normalize_string(row_title)
@@ -245,12 +257,28 @@ class JobRepository:
 
     def set_duplicate_of(self, site_id: str, listing_id: str, original_id: int) -> None:
         """Set duplicate_of on the row identified by (site_id, listing_id)."""
-        cursor = self.conn.cursor()
-        cursor.execute(
+        self.conn.execute(
             "UPDATE jobs SET duplicate_of = ? WHERE site_id = ? AND listing_id = ?",
             (original_id, site_id, listing_id),
         )
-        self.conn.commit()
+        if self._dedup is not None:
+            for row_id, row in list(self._dedup.items()):
+                if row[:2] == (site_id, listing_id):
+                    del self._dedup[row_id]
+
+    def _remember(self, row_id: int, posting: JobPosting) -> None:
+        if self._dedup is not None:
+            self._dedup[row_id] = (
+                posting.site_id, posting.listing_id, posting.title,
+                posting.client, posting.location,
+            )
+
+    def site_rows(self, site_id: str) -> list:
+        return self.conn.execute(
+            "SELECT listing_id, title, source_url, last_seen_at, duplicate_of, is_stale, "
+            "stale_since FROM jobs WHERE site_id = ?",
+            (site_id,),
+        ).fetchall()
 
     @staticmethod
     def _normalize_string(s: str | None) -> str | None:

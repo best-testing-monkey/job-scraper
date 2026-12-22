@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jobstore"
+version = "0.1.0"
+description = "Optional shared Postgres / libSQL storage for job-scraper, resume-matcher and job-hunter"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["jobstore"]

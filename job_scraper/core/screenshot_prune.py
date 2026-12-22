@@ -6,6 +6,7 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
+import jobstore
 from job_scraper.core.markdown_export import remove_screenshot_line
 from job_scraper.core.screenshots import _png_height
 
@@ -50,7 +51,7 @@ def prune_small_screenshots(
     site_set = set(sites) if sites else None
 
     # Scan PNGs in sorted order
-    screenshots_path = Path(screenshots_dir)
+    screenshots_path = jobstore.path(screenshots_dir)
     pngs = sorted(screenshots_path.glob("*.png"))
 
     for png_path in pngs:
@@ -79,7 +80,7 @@ def prune_small_screenshots(
             continue
 
         # Move the file
-        move_to_path = Path(move_to)
+        move_to_path = jobstore.path(move_to)
         move_to_path.mkdir(parents=True, exist_ok=True)
         target_png = move_to_path / png_path.name
 
@@ -88,11 +89,15 @@ def prune_small_screenshots(
             continue
 
         # Move the PNG
-        shutil.move(str(png_path), str(target_png))
+        if isinstance(png_path, jobstore.DbPath):
+            target_png.write_bytes(png_path.read_bytes())
+            png_path.unlink()
+        else:
+            shutil.move(str(png_path), str(target_png))
         counters["moved"] += 1
 
         # Update markdown file
-        md_path = Path(jobs_dir) / f"{stem}.md"
+        md_path = jobstore.path(jobs_dir) / f"{stem}.md"
         if remove_screenshot_line(str(md_path)):
             counters["markdown_updated"] += 1
 

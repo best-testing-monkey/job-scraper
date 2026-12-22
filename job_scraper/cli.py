@@ -3,7 +3,11 @@ import json
 import sys
 from datetime import datetime
 
+import jobstore
+from jobstore.files import prefetch
+
 from job_scraper.core.db import JobRepository
+from job_scraper.core.import_local import import_local
 from job_scraper.core.rebuild import rebuild_site, NOT_REBUILDABLE
 from job_scraper.core.screenshot_backfill import backfill_screenshots
 from job_scraper.core.screenshot_prune import prune_small_screenshots
@@ -26,17 +30,17 @@ def main() -> None:
     )
     scrape_parser.add_argument(
         "--db",
-        default="scraper.db",
+        default=None,
         help="Path to database (default: scraper.db)",
     )
     scrape_parser.add_argument(
         "--jobs-dir",
-        default="jobs/",
+        default=None,
         help="Path to jobs directory (default: jobs/)",
     )
     scrape_parser.add_argument(
         "--raw-dir",
-        default="raw/",
+        default=None,
         help="Path to raw fetched-page directory, one subfolder per site "
         "(default: raw/); pass --no-raw to skip raw storage entirely",
     )
@@ -53,7 +57,7 @@ def main() -> None:
     )
     scrape_parser.add_argument(
         "--screenshots-dir",
-        default="screenshots/",
+        default=None,
         help="Path to screenshots directory (default: screenshots/); pass "
         "--no-screenshots to skip screenshot capture entirely",
     )
@@ -72,17 +76,17 @@ def main() -> None:
     )
     rebuild_parser.add_argument(
         "--db",
-        default="scraper.db",
+        default=None,
         help="Path to database (default: scraper.db)",
     )
     rebuild_parser.add_argument(
         "--jobs-dir",
-        default="jobs/",
+        default=None,
         help="Path to jobs directory (default: jobs/)",
     )
     rebuild_parser.add_argument(
         "--raw-dir",
-        default="raw/",
+        default=None,
         help="Path to raw fetched-page directory, one subfolder per site "
         "(default: raw/)",
     )
@@ -101,17 +105,17 @@ def main() -> None:
     )
     screenshots_parser.add_argument(
         "--jobs-dir",
-        default="jobs/",
+        default=None,
         help="Path to jobs directory (default: jobs/)",
     )
     screenshots_parser.add_argument(
         "--screenshots-dir",
-        default="screenshots/",
+        default=None,
         help="Path to screenshots directory (default: screenshots/)",
     )
     screenshots_parser.add_argument(
         "--db",
-        default="scraper.db",
+        default=None,
         help="Path to SQLite database used to find stale postings (default: scraper.db)",
     )
     screenshots_parser.add_argument(
@@ -146,18 +150,36 @@ def main() -> None:
     )
     stale_sync_parser.add_argument(
         "--db",
-        default="scraper.db",
+        default=None,
         help="Path to database (default: scraper.db)",
     )
     stale_sync_parser.add_argument(
         "--jobs-dir",
-        default="jobs/",
+        default=None,
         help="Path to jobs directory (default: jobs/)",
     )
+
+    import_parser = subparsers.add_parser(
+        "import-local", help="Upload this machine's scraper data to the remote database"
+    )
+    import_parser.add_argument(
+        "--from", dest="source", default=".",
+        help="Folder holding scraper.db, jobs/, screenshots/ and raw/ (default: .)",
+    )
+
+    for sub in (scrape_parser, rebuild_parser, screenshots_parser, stale_sync_parser, import_parser):
+        sub.add_argument(
+            "--database-url",
+            default=None,
+            help="Store everything in a remote database (postgresql://, libsql://); "
+            f"default: ${jobstore.ENV_URL}",
+        )
 
     subparsers.add_parser("list-sites", help="List all available sites")
 
     args = parser.parse_args()
+    if args.command in ("scrape", "rebuild", "screenshots", "stale-sync", "import-local"):
+        resolve_storage(args)
 
     if args.command == "scrape":
         handle_scrape(args)
@@ -167,11 +189,56 @@ def main() -> None:
         handle_screenshots(args)
     elif args.command == "stale-sync":
         handle_stale_sync(args)
+    elif args.command == "import-local":
+        handle_import_local(args)
     elif args.command == "list-sites":
         handle_list_sites()
     else:
         parser.print_help()
         sys.exit(1)
+
+
+_LOCAL_DEFAULTS = {
+    "db": ("--db", "scraper.db"),
+    "jobs_dir": ("--jobs-dir", "jobs/"),
+    "raw_dir": ("--raw-dir", "raw/"),
+    "screenshots_dir": ("--screenshots-dir", "screenshots/"),
+}
+
+
+def resolve_storage(args: argparse.Namespace) -> None:
+    """Fill in where to store things: local paths, or the remote database."""
+    if args.database_url:
+        jobstore.configure(args.database_url)
+    url = jobstore.database_url()
+    if url is None:
+        if args.command == "import-local":
+            print(f"Error: set --database-url or {jobstore.ENV_URL}", file=sys.stderr)
+            sys.exit(1)
+        for name, (_, default) in _LOCAL_DEFAULTS.items():
+            if getattr(args, name, "") is None:
+                setattr(args, name, default)
+        return
+
+    explicit = [flag for name, (flag, _) in _LOCAL_DEFAULTS.items() if getattr(args, name, None)]
+    if explicit:
+        print(
+            f"Error: {', '.join(explicit)} cannot be used with a remote database",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    remote = {"db": url, "jobs_dir": "db://jobs", "raw_dir": "db://raw",
+              "screenshots_dir": "db://screenshots"}
+    for name, value in remote.items():
+        if hasattr(args, name):
+            setattr(args, name, value)
+    if args.command != "import-local":
+        import_local(url)  # first run only; a no-op afterwards
+
+
+def handle_import_local(args: argparse.Namespace) -> None:
+    import_local(jobstore.database_url(), args.source)
+    print("import complete")
 
 
 def handle_scrape(args: argparse.Namespace) -> None:
@@ -240,6 +307,12 @@ def handle_rebuild(args: argparse.Namespace) -> None:
 
 def handle_screenshots(args: argparse.Namespace) -> None:
     if args.prune_small:
+        if jobstore.is_remote():
+            if args.move_to:
+                print("Error: --move-to cannot be used with a remote database", file=sys.stderr)
+                sys.exit(1)
+            args.move_to = "db://screenshots_pruned"
+
         if not args.dry_run and not args.move_to:
             print("Error: --move-to is required unless --dry-run", file=sys.stderr)
             sys.exit(1)
@@ -294,6 +367,8 @@ def handle_screenshots(args: argparse.Namespace) -> None:
 
 def handle_stale_sync(args: argparse.Namespace) -> None:
     repo = JobRepository(args.db)
+    if repo.remote:
+        prefetch("jobs")
     today = datetime.now().date().isoformat()
     counters = sync_stale_markers(repo, args.jobs_dir, today)
     print(json.dumps(counters))

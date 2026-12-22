@@ -348,3 +348,17 @@ python job_matcher.py --resumes "resumes/*.md" --jobs "../scraper/jobs/*.md" --m
   adapters. Same `SiteAdapter` contract, no changes to core pipeline/storage.
 - **Epic 3 — scheduling**: recurring scrape runs (cron/schedule skill),
   reusing the idempotent upsert + staleness tracking already built in.
+
+## Remote database (optional)
+
+`jobstore/` is shared by the scraper, matcher and web app. It is used only when
+`JOBHUNTER_DATABASE_URL` is set (or `--database-url` given).
+
+- Backends: Postgres (`psycopg`), libSQL over its HTTP pipeline protocol
+  (standard library; oversized reads are paged), and `sqlite:///` for tests.
+- `files(kind, name, content, mtime_ns, stale_since)` holds what are files
+  locally: `jobs`, `screenshots`, `raw` (gzipped), `resumes`.
+- `jobstore.path()` returns a `pathlib.Path` or, for `db://<kind>/<name>`, an
+  object with the same methods. Use it wherever a listing path is opened.
+- `jobs`, `resumes`, `matches` and `embedding_sections` are ordinary tables.
+- Importers read local data only, and record per host what they uploaded.

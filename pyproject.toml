@@ -13,7 +13,11 @@ dependencies = [
     "beautifulsoup4",
     "playwright>=1.63.0",
     "patchright>=1.63.0",
+    "jobstore[postgres]",
 ]
+
+[tool.uv.sources]
+jobstore = { path = "jobstore", editable = true }
 
 [dependency-groups]
 dev = [

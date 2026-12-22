@@ -1,6 +1,6 @@
 # job-scraper
 
-An extendable scraper for Dutch interim and ZZP job sites. Scrapes listings into SQLite for deduplication and queryability, then exports postings as Markdown files compatible with `resume-matcher` for scoring and analysis. Built around `SiteAdapter`, a simple interface that decouples site-specific parsing from the shared pipeline, storage, and export layers.
+An extendable scraper for Dutch interim and ZZP job sites. Scrapes listings into SQLite for deduplication and queryability, then exports postings as Markdown files compatible with `resume-matcher` for scoring and analysis. Built around `SiteAdapter`, a simple interface that decouples site-specific parsing from the shared pipeline, storage, and export layers. Storage is local by default and can optionally be a [remote database](#remote-database-optional).
 
 ## Usage
 
@@ -122,4 +122,37 @@ cd ../resume-matcher
 python job_matcher.py --resumes "resumes/*.md" --jobs "../scraper/jobs/*.md" --mode embed
 ```
 
-All exported markdown follows the format expected by `resume-matcher`, so no additional preprocessing is needed.
+All exported markdown follows the format expected by `resume-matcher`, so no additional preprocessing is needed. With a [remote database](#remote-database-optional) the matcher reads the listings from it instead of from `jobs/`.
+
+## Remote database (optional)
+
+By default everything stays in local files. Set a database URL and the scraper,
+`resume-matcher` and the `job-hunter` web app share one database instead:
+
+```bash
+export JOBHUNTER_DATABASE_URL=postgresql://user:password@host/dbname
+# or SQLite over the network (libSQL / Turso):
+export JOBHUNTER_DATABASE_URL=libsql://name-org.turso.io
+export JOBHUNTER_DATABASE_TOKEN=...
+uv run python -m job_scraper scrape --site all
+```
+
+`--database-url` does the same for one command, but shows the password in the
+process list. `--db`, `--jobs-dir`, `--raw-dir`, `--screenshots-dir` and
+`--move-to` are rejected while a database is configured.
+
+In remote mode listings, screenshots and raw pages are written to the database
+only. The first command uploads the local `scraper.db`, `jobs/`, `screenshots/`
+and `raw/` of the current folder; local files are only read. To import another
+folder: `uv run python -m job_scraper import-local --from <folder>`.
+
+Raw pages are large (several hundred MB locally, about 280 MB in Postgres for
+900 listings including everything else). Check your hosting plan.
+
+The storage code is the `jobstore/` package in this repository. Its tests run on
+SQLite, and also on real servers when `TEST_POSTGRES_URL` / `TEST_LIBSQL_URL`
+are set. **Those databases are wiped.**
+
+```bash
+uv run pytest jobstore/tests tests
+```

@@ -1,5 +1,7 @@
 import sys
 from pathlib import Path
+
+import jobstore
 from job_scraper.core.db import JobRepository
 from job_scraper.core.filters import is_excluded
 from job_scraper.core.markdown_export import slugify
@@ -52,15 +54,11 @@ def rebuild_site(site_id: str, repo: JobRepository, jobs_dir: str, raw_dir: str)
     adapter_class = SITE_REGISTRY[site_id]
     adapter = adapter_class()
 
-    raw_site_dir = Path(raw_dir) / site_id
+    raw_site_dir = jobstore.path(raw_dir) / site_id
     if not raw_site_dir.exists():
         return counters
 
-    cursor = repo.conn.cursor()
-    db_rows = cursor.execute(
-        "SELECT listing_id, title, source_url, last_seen_at, duplicate_of, is_stale, stale_since FROM jobs WHERE site_id = ?",
-        (site_id,)
-    ).fetchall()
+    db_rows = repo.site_rows(site_id)
 
     for raw_file in raw_site_dir.iterdir():
         if not raw_file.is_file():
@@ -112,7 +110,7 @@ def rebuild_site(site_id: str, repo: JobRepository, jobs_dir: str, raw_dir: str)
         markdown_export.write(
             posting,
             jobs_dir,
-            screenshot=_existing_screenshot(Path(jobs_dir) / markdown_export.filename_for(posting)),
+            screenshot=_existing_screenshot(jobstore.path(jobs_dir) / markdown_export.filename_for(posting)),
             stale_since=stale_since if is_stale and stale_since else None,
         )
         counters["rebuilt"] += 1

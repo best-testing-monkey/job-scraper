@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 
+import jobstore
 from job_scraper.core.models import JobPosting
 
 
@@ -26,7 +27,7 @@ def stem_for(posting: JobPosting) -> str:
 def md_path_for(jobs_dir: str, site_id: str, listing_id: str, title: str) -> Path:
     """Returns the path for a markdown file given its components.
     Path(jobs_dir) / f"{site_id}-{listing_id}-{slugify(title)}.md"."""
-    return Path(jobs_dir) / f"{site_id}-{listing_id}-{slugify(title)}.md"
+    return jobstore.path(jobs_dir) / f"{site_id}-{listing_id}-{slugify(title)}.md"
 
 
 def screenshot_relpath(stem: str) -> str:
@@ -112,7 +113,7 @@ def write(
 ) -> str:
     """Ensures jobs_dir exists, writes render(posting, screenshot, stale_since)
     to jobs_dir/filename_for(posting), returns the full path written."""
-    jobs_path = Path(jobs_dir)
+    jobs_path = jobstore.path(jobs_dir)
     jobs_path.mkdir(parents=True, exist_ok=True)
 
     file_path = jobs_path / filename_for(posting)
@@ -129,7 +130,7 @@ def set_screenshot_line(md_path: str, screenshot: str) -> bool:
     header block (lines between '# title' and the blank line before
     '## Description'). Returns True if the file content changed, False if it
     already had exactly that line. Idempotent."""
-    file_path = Path(md_path)
+    file_path = jobstore.path(md_path)
     original_content = file_path.read_text()
     lines = original_content.split("\n")
 
@@ -179,7 +180,7 @@ def set_screenshot_line(md_path: str, screenshot: str) -> bool:
 def source_line_differs(md_path: str, source_url: str) -> bool:
     """Returns True if the file does not exist, has no '- Source:' line, or its value
     (after .strip()) != source_url. False when the Source line equals source_url."""
-    file_path = Path(md_path)
+    file_path = jobstore.path(md_path)
     if not file_path.exists():
         return True
 
@@ -220,7 +221,7 @@ def remove_screenshot_line(md_path: str) -> bool:
     if a line was removed, False if the file does not exist, has no
     '## Description', or has no such line. Idempotent. Nothing at or after
     '## Description' is touched."""
-    file_path = Path(md_path)
+    file_path = jobstore.path(md_path)
     if not file_path.exists():
         return False
 
@@ -267,7 +268,7 @@ def set_stale_line(md_path: str, stale_since: str | None) -> bool:
     Returns True if the file content changed, False otherwise.
     Raises ValueError if stale_since doesn't match the format.
     The description and everything after '## Description' are never touched."""
-    file_path = Path(md_path)
+    file_path = jobstore.path(md_path)
     if not file_path.exists():
         return False
 

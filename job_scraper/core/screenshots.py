@@ -8,6 +8,8 @@ import struct
 from collections.abc import Sequence
 from pathlib import Path
 
+import jobstore
+
 from playwright.sync_api import sync_playwright
 
 from job_scraper.core.gone import GoneCheck, gone_reason
@@ -92,7 +94,7 @@ def _settle(page, selector, max_ms=3000) -> None:
 def _png_height(path: str | Path) -> int | None:
     """Read PNG IHDR height from file, or None if missing/invalid."""
     try:
-        data = Path(path).read_bytes()
+        data = jobstore.path(path).read_bytes()
         if len(data) < 24 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
             return None
         return struct.unpack(">II", data[16:24])[1]

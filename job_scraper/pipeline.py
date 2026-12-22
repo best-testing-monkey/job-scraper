@@ -1,7 +1,9 @@
 import sys
 from collections.abc import Callable
 from datetime import datetime
-from pathlib import Path
+
+import jobstore
+from jobstore.files import staged
 
 from job_scraper.core.db import JobRepository
 from job_scraper.core.filters import apply_dedup, is_excluded
@@ -107,24 +109,25 @@ def run_site(
             repo.set_duplicate_of(posting.site_id, posting.listing_id, dup_id)
             counters["duplicates"] += 1
         elif changed or source_line_differs(
-            str(Path(jobs_dir) / filename_for(posting)), posting.source_url
+            str(jobstore.path(jobs_dir) / filename_for(posting)), posting.source_url
         ):
             screenshot = None
             if screenshots_dir and adapter.screenshot_selector:
                 stem = stem_for(posting)
-                out_path = Path(screenshots_dir) / f"{stem}.png"
+                out_path = jobstore.path(screenshots_dir) / f"{stem}.png"
                 try:
-                    ok = capture_element(
-                        posting.source_url,
-                        adapter.screenshot_selector,
-                        str(out_path),
-                        stealth=adapter.fetch_strategy == FetchStrategy.STEALTH,
-                        hide_selectors=adapter.screenshot_hide_selectors,
-                        pre_actions=adapter.screenshot_pre_actions,
-                        skip_selectors=adapter.screenshot_skip_selectors,
-                        min_height=adapter.screenshot_min_height,
-                        gone_check=adapter.gone_check(posting.listing_id),
-                    )
+                    with staged(out_path) as target:
+                        ok = capture_element(
+                            posting.source_url,
+                            adapter.screenshot_selector,
+                            target,
+                            stealth=adapter.fetch_strategy == FetchStrategy.STEALTH,
+                            hide_selectors=adapter.screenshot_hide_selectors,
+                            pre_actions=adapter.screenshot_pre_actions,
+                            skip_selectors=adapter.screenshot_skip_selectors,
+                            min_height=adapter.screenshot_min_height,
+                            gone_check=adapter.gone_check(posting.listing_id),
+                        )
                 except Exception as exc:
                     print(f"Warning: screenshot failed for {stem}: {exc}", file=sys.stderr)
                     ok = False
