@@ -687,7 +687,7 @@ def test_source_url_differs_when_unchanged_content(tmp_path: Path) -> None:
     # Run the scraper: should detect source URL differs and rewrite
     with patch("job_scraper.pipeline.fetch_page") as mock_fetch:
         mock_fetch.return_value = None
-        counters = run_site(adapter, repo, str(jobs_dir), "2023-01-02T00:00:00")
+        counters = run_site(adapter, repo, str(jobs_dir), "2023-01-02T00:00:00", refresh=True)
 
     assert counters["written"] == 1  # Should write 1 for the URL change
     content = md_path.read_text()
@@ -697,7 +697,7 @@ def test_source_url_differs_when_unchanged_content(tmp_path: Path) -> None:
     # Second run: URL is same -> nothing written
     with patch("job_scraper.pipeline.fetch_page") as mock_fetch:
         mock_fetch.return_value = None
-        counters = run_site(adapter, repo, str(jobs_dir), "2023-01-03T00:00:00")
+        counters = run_site(adapter, repo, str(jobs_dir), "2023-01-03T00:00:00", refresh=True)
 
     assert counters["written"] == 0
 
@@ -732,7 +732,7 @@ def _gone_run(repo, jobs, adapter, n, today, gone, **kw):
         return b"<html></html>"
 
     with patch("job_scraper.pipeline.fetch_page", side_effect=fake):
-        c = run_site(adapter, repo, str(jobs), f"2023-01-0{n}T00:00:00", today=today, **kw)
+        c = run_site(adapter, repo, str(jobs), f"2023-01-0{n}T00:00:00", today=today, **kw, refresh=True)
     return c, calls
 
 

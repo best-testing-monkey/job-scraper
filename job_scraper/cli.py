@@ -29,6 +29,12 @@ def main() -> None:
         help="Site ID to scrape (repeatable, or use 'all')",
     )
     scrape_parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Fetch the detail page of every listing, also those already stored "
+        "(by default only new and reappeared ones)",
+    )
+    scrape_parser.add_argument(
         "--db",
         default=None,
         help="Path to database (default: scraper.db)",
@@ -261,6 +267,8 @@ def handle_scrape(args: argparse.Namespace) -> None:
         printed.add(site_id)
         print(f"{site_id}: {json.dumps(counters)}", flush=True)
 
+    print(f"sites: {json.dumps(site_ids)}", flush=True)
+
     results = run(
         site_ids,
         repo,
@@ -269,6 +277,7 @@ def handle_scrape(args: argparse.Namespace) -> None:
         raw_dir=raw_dir,
         screenshots_dir=screenshots_dir,
         on_site_done=on_site_done,
+        refresh=args.refresh,
     )
 
     for site_id, counters in results.items():

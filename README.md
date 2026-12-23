@@ -45,6 +45,13 @@ Repair or backfill stale markers from the database:
 uv run python -m job_scraper stale-sync
 ```
 
+**Known listings are not fetched again.** `scrape` fetches the detail page only
+for new listings and for stale ones that reappear; others just get their
+`last_seen_at` updated, and listings dropped by the exclusion filter are
+remembered and skipped. The `known` counter reports how many. The price: edits to
+a posting are not noticed, and neither is a removed posting that the site still
+lists. `scrape --refresh` fetches everything.
+
 **Stale postings.** The markdown bullet `- Stale since: YYYY-MM-DD` is written by `scrape` when a posting disappears and removed when it returns. `stale-sync` repairs/backfills it from `scraper.db`; stale rows without a date are dated with the day the command runs. The app hides a stale posting 3 days after that date.
 
 ## Currently supported sites
