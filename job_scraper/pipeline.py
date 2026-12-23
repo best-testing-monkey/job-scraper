@@ -32,8 +32,14 @@ def run_site(
     screenshots_dir: str | None = None,
     today: str | None = None,
     counters: dict | None = None,
+    refresh: bool = False,
 ) -> dict:
-    """For each ListingStub from adapter.list_postings(): fetch its detail
+    """Unless refresh is True, a ListingStub that is already known gets no
+    detail fetch: a non-stale stored row (with its markdown file, if it is not
+    a duplicate) only has last_seen_at updated, and a remembered excluded
+    listing is skipped. Changes to such postings, and their removal while the
+    site still lists them, are then not noticed.
+    For each other ListingStub from adapter.list_postings(): fetch its detail
     page via fetch_page(adapter.fetch_strategy, stub.detail_url); if
     raw_dir is set, save the raw fetched bytes via raw_export.write(
     posting, page, raw_dir) unconditionally (before exclusion/dedup), so
@@ -73,12 +79,33 @@ def run_site(
             "screenshots_skipped": 0,
             "gone": 0,
             "gone_suppressed": 0,
+            "known": 0,
         }
     )
     gone_ids: list[str] = []
+    known_ids: list[str] = []
+    excluded = repo.excluded_listings(adapter.site_id)
+    known = {} if refresh else repo.known_listings(adapter.site_id)
+    if known:
+        exported = {p.name for p in jobstore.path(jobs_dir).glob("*.md")}
+        # A run killed between storing and exporting leaves a row without a
+        # file: fetch those again.
+        known = {
+            listing_id
+            for listing_id, (title, duplicate) in known.items()
+            if duplicate
+            or md_path_for(jobs_dir, adapter.site_id, listing_id, title).name in exported
+        }
 
     for stub in adapter.list_postings():
         counters["seen"] += 1
+        if not refresh and stub.listing_id in excluded:
+            counters["excluded"] += 1
+            continue
+        if stub.listing_id in known:
+            known_ids.append(stub.listing_id)
+            counters["known"] += 1
+            continue
         try:
             page = fetch_page(
                 adapter.fetch_strategy,
@@ -99,8 +126,11 @@ def run_site(
             write_raw(posting, page, raw_dir, ext=adapter.raw_format)
 
         if is_excluded(posting):
+            repo.add_excluded(adapter.site_id, stub.listing_id, run_started_at)
             counters["excluded"] += 1
             continue
+        if stub.listing_id in excluded:
+            repo.remove_excluded(adapter.site_id, stub.listing_id)
 
         posting, dup_id = apply_dedup(posting, repo)
         changed = repo.upsert(posting, seen_at=run_started_at)
@@ -147,7 +177,9 @@ def run_site(
                 None,
             )
 
-    if len(gone_ids) >= 10 and len(gone_ids) * 2 > counters["seen"]:
+    repo.touch_seen(adapter.site_id, known_ids, run_started_at)
+
+    if len(gone_ids) >= 10 and len(gone_ids) * 2 > counters["seen"] - counters["known"]:
         print(
             f"Warning: {adapter.site_id}: {len(gone_ids)} of {counters['seen']} postings "
             "look gone; treating as an outage/block, not marking them stale",
@@ -176,6 +208,7 @@ def run(
     raw_dir: str | None = None,
     screenshots_dir: str | None = None,
     on_site_done: Callable[[str, dict], None] | None = None,
+    refresh: bool = False,
 ) -> dict[str, dict]:
     """For each site_id: if not in SITE_REGISTRY, skip with a printed
     warning (to stderr) and continue. If robots_allowed(adapter.base_url) is
@@ -219,6 +252,7 @@ def run(
                 raw_dir=raw_dir,
                 screenshots_dir=screenshots_dir,
                 counters=counters,
+                refresh=refresh,
             )
             results[site_id] = counters
         except Exception as exc:

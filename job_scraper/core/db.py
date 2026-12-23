@@ -44,6 +44,44 @@ class JobRepository:
         if "stale_since" not in self.conn.columns("jobs"):
             self.conn.execute("ALTER TABLE jobs ADD COLUMN stale_since TEXT")
         self.conn.execute("UPDATE jobs SET duplicate_of = NULL WHERE duplicate_of = id")
+        # Listings dropped by the exclusion filter have no jobs row; remembering
+        # them keeps their detail page from being fetched on every run.
+        self.conn.ddl("""
+            CREATE TABLE IF NOT EXISTS excluded (
+                site_id TEXT NOT NULL,
+                listing_id TEXT NOT NULL,
+                excluded_at TEXT NOT NULL,
+                UNIQUE(site_id, listing_id)
+            )
+        """)
+
+    def known_listings(self, site_id: str) -> dict[str, tuple[str, bool]]:
+        """{listing_id: (title, is_duplicate)} of this site's non-stale rows."""
+        cursor = self.conn.execute(
+            "SELECT listing_id, title, duplicate_of FROM jobs "
+            "WHERE site_id = ? AND is_stale = 0",
+            (site_id,),
+        )
+        return {r[0]: (r[1], r[2] is not None) for r in cursor.fetchall()}
+
+    def excluded_listings(self, site_id: str) -> set[str]:
+        cursor = self.conn.execute(
+            "SELECT listing_id FROM excluded WHERE site_id = ?", (site_id,)
+        )
+        return {r[0] for r in cursor.fetchall()}
+
+    def add_excluded(self, site_id: str, listing_id: str, seen_at: str) -> None:
+        self.conn.execute(
+            "INSERT INTO excluded (site_id, listing_id, excluded_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(site_id, listing_id) DO NOTHING",
+            (site_id, listing_id, seen_at),
+        )
+
+    def remove_excluded(self, site_id: str, listing_id: str) -> None:
+        self.conn.execute(
+            "DELETE FROM excluded WHERE site_id = ? AND listing_id = ?",
+            (site_id, listing_id),
+        )
 
     def upsert(self, posting: JobPosting, seen_at: str) -> bool:
         """Insert or update the row for (posting.site_id, posting.listing_id).
