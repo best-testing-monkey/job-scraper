@@ -126,6 +126,10 @@ class SiteAdapter(ABC):
     expired_selectors: ClassVar[tuple[str, ...]] = ()
     """CSS selectors of the notice an expired posting's page shows while still
     answering 200."""
+    partial_listing: ClassVar[bool] = False
+    """True when the listing shows only the latest postings: one that drops off
+    it is not marked stale, and only the expiry recheck removes it."""
+
     recheck_expiry: ClassVar[bool] = True
     """False when source_url is not a page of the posting itself."""
 

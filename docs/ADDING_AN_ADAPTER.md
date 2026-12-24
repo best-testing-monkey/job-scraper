@@ -17,6 +17,7 @@ Do this before writing code, and record the result in the ticket.
 | Bot protection | None, or the page loads in the stealth browser | A CAPTCHA or challenge that needs solving by hand |
 | Content | Real postings with their own URL | Profile marketplace, procurement register, app-only links |
 | Relevance | Job or assignment postings, of any field or contract type | No postings |
+| Completeness | Note whether the listing has all open postings or only the latest few | |
 | Overlap | Adds postings the existing sites lack | Only reposts another source |
 
 - The pipeline's own `robots.txt` check only tests `base_url`, and allows the
@@ -100,7 +101,8 @@ Set `workplace` with `classify_workplace()`.
 | `gone_markers` | A removed posting answers 200 with a "not found" title |
 | `expired_selectors` | An expired posting shows a notice element |
 | `expiry_of()` | The adapter itself fetches the page that shows the notice |
-| `recheck_expiry = False` | `source_url` is not the posting's own page |
+| `partial_listing = True` | The listing shows only the latest postings |
+| `recheck_expiry = False` | `source_url` is not the posting's own page, or a complete listing is too large to recheck daily |
 | `screenshot_selector` | Exactly one element around the description, or `None` with a reason. Always `None` on very large boards (more than 1,000 open postings) |
 | `screenshot_hide_selectors` | Cookie banners, forms or share bars cover it |
 | `screenshot_pre_actions` | A button must be clicked to show the text |
@@ -161,7 +163,7 @@ Make sure `JOBHUNTER_DATABASE_URL` is not set, then check:
 - [ ] The first postings are the newest ones on the site
 - [ ] Three postings match their web pages, field by field
 - [ ] Their screenshots show the description and nothing over it
-- [ ] A second run reports them as `known` and writes nothing
+- [ ] A second run reports them as `known` and writes only new or `deferred` ones
 - [ ] `check --site <site_id>` (same `--db` and `--jobs-dir`) expires no open posting
 
 ## Done

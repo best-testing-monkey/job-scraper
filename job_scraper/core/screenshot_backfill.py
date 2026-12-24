@@ -15,7 +15,7 @@ from job_scraper.core.db import JobRepository
 from job_scraper.core.markdown_export import (
     screenshot_relpath,
     set_screenshot_line,
-    slugify,
+    file_slug,
 )
 from job_scraper.core.screenshots import capture_element
 from job_scraper.sites.base import FetchStrategy
@@ -37,7 +37,7 @@ def _stale_stems(site_id: str, db_path: str | None) -> set[str]:
             rows = conn.execute(query, (site_id,)).fetchall()
         finally:
             conn.close()
-    return {f"{site_id}-{lid}-{slugify(title)}" for lid, title in rows}
+    return {f"{site_id}-{lid}-{file_slug(title)}" for lid, title in rows}
 
 
 def backfill_screenshots(

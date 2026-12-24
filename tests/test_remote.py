@@ -28,6 +28,7 @@ class Adapter:
     raw_format = "html"
     screenshot_selector = None
     recheck_expiry = False
+    partial_listing = False
 
     def expiry_of(self, listing_id):
         return None

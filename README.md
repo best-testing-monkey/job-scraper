@@ -28,7 +28,7 @@ Rebuild markdown from raw pages:
 uv run python -m job_scraper rebuild --site all
 ```
 
-Note: `working_nomads`, `tender_link` and `stone_interim` cannot be rebuilt (re-scrape instead, as they cache data during `list_postings`).
+Note: `working_nomads`, `tender_link` and `stone_interim` cannot be rebuilt, nor can `remoteok` and `arbeitnow` (re-scrape instead, as they cache data during `list_postings`).
 
 Backfill screenshots for existing jobs:
 
@@ -79,6 +79,12 @@ are only caught by a missing page or a redirect.
 
 - `sltn` — SLTN (sltn.catsone.nl/careers/6575, a CATS portal) — all postings
   are on one page, newest first; no client or rate
+- `remoteok` — Remote OK (remoteok.com, via its JSON API); the feed holds only the
+  newest 100, so postings are removed by the recheck, not by going stale; all count
+  as remote; link back to Remote OK when showing them
+- `arbeitnow` — Arbeitnow (arbeitnow.com, via its JSON API; link back required);
+  no screenshots or daily recheck; rate limited, so a run with 300 new postings
+  takes about 30 minutes
 - `pro_act` — Pro-Act IT (pro-act.nl/vacatures)
 - `hero` — Hero Interim (hero.eu/interim-opdrachten)
 - `flexvalue` — FlexValue (aanvragen.flexvalue.nl/careers); job URLs point at the public careers-portal ad page; the apply form lives under `/apply`

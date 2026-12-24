@@ -14,9 +14,14 @@ def slugify(text: str) -> str:
     return text
 
 
+def file_slug(title: str) -> str:
+    """slugify(title), cut so that the filename stays within 255 bytes."""
+    return slugify(title)[:150].rstrip("-")
+
+
 def filename_for(posting: JobPosting) -> str:
     """f"{posting.site_id}-{posting.listing_id}-{slugify(posting.title)}.md" """
-    return f"{posting.site_id}-{posting.listing_id}-{slugify(posting.title)}.md"
+    return f"{posting.site_id}-{posting.listing_id}-{file_slug(posting.title)}.md"
 
 
 def stem_for(posting: JobPosting) -> str:
@@ -27,7 +32,7 @@ def stem_for(posting: JobPosting) -> str:
 def md_path_for(jobs_dir: str, site_id: str, listing_id: str, title: str) -> Path:
     """Returns the path for a markdown file given its components.
     Path(jobs_dir) / f"{site_id}-{listing_id}-{slugify(title)}.md"."""
-    return jobstore.path(jobs_dir) / f"{site_id}-{listing_id}-{slugify(title)}.md"
+    return jobstore.path(jobs_dir) / f"{site_id}-{listing_id}-{file_slug(title)}.md"
 
 
 def screenshot_relpath(stem: str) -> str:

@@ -20,6 +20,8 @@ from . import (
     working_nomads,
     freelancermap,
     sltn,
+    remoteok,
+    arbeitnow,
 )
 from job_scraper.sites.base import SiteAdapter
 
@@ -45,4 +47,6 @@ SITE_REGISTRY: dict[str, type[SiteAdapter]] = {
     working_nomads.WorkingNomadsAdapter.site_id: working_nomads.WorkingNomadsAdapter,
     freelancermap.FreelancermapAdapter.site_id: freelancermap.FreelancermapAdapter,
     sltn.SltnAdapter.site_id: sltn.SltnAdapter,
+    remoteok.RemoteOkAdapter.site_id: remoteok.RemoteOkAdapter,
+    arbeitnow.ArbeitnowAdapter.site_id: arbeitnow.ArbeitnowAdapter,
 }

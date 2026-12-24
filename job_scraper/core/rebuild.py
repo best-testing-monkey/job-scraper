@@ -3,13 +3,15 @@ from pathlib import Path
 
 import jobstore
 from job_scraper.core.db import JobRepository
-from job_scraper.core.markdown_export import slugify
+from job_scraper.core.markdown_export import file_slug
 from job_scraper.core.models import ListingStub
 import job_scraper.core.markdown_export as markdown_export
 from job_scraper.sites.registry import SITE_REGISTRY
 
 
 NOT_REBUILDABLE: dict[str, str] = {
+    "remoteok": "parse_detail reads the feed cached by list_postings (not saved)",
+    "arbeitnow": "parse_detail reads the API record cached by list_postings (not saved)",
     "working_nomads": "Parse detail reads cache from list_postings (not saved)",
     "tender_link": "Parse detail reads cache from list_postings (not saved)",
     "stone_interim": "parse_detail needs the human LinkUrl from the listing API response, which is not saved in raw/ — re-scrape instead",
@@ -71,7 +73,7 @@ def rebuild_site(site_id: str, repo: JobRepository, jobs_dir: str, raw_dir: str)
         matching_row = None
         for row in db_rows:
             listing_id, title, source_url, last_seen_at, duplicate_of, is_stale, stale_since = row
-            expected_stem = f"{site_id}-{listing_id}-{slugify(title)}"
+            expected_stem = f"{site_id}-{listing_id}-{file_slug(title)}"
             if expected_stem == stem:
                 matching_row = (listing_id, title, source_url, last_seen_at, duplicate_of, is_stale, stale_since)
                 break

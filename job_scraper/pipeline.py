@@ -296,10 +296,12 @@ def run_site(
         repo.touch_seen(adapter.site_id, gone_ids, run_started_at)
         counters["gone_suppressed"] = len(gone_ids)
 
-    newly = repo.list_newly_stale(adapter.site_id, run_started_at)
-    stale_count = repo.mark_stale_not_seen_since(
-        adapter.site_id, run_started_at, stale_on=today
-    )
+    newly, stale_count = [], 0
+    if not adapter.partial_listing:
+        newly = repo.list_newly_stale(adapter.site_id, run_started_at)
+        stale_count = repo.mark_stale_not_seen_since(
+            adapter.site_id, run_started_at, stale_on=today
+        )
     for listing_id, title in newly:
         set_stale_line(str(md_path_for(jobs_dir, adapter.site_id, listing_id, title)), today)
     counters["stale_marked"] = stale_count

@@ -31,6 +31,8 @@ from job_scraper.sites.wearedevelopers import WearedevelopersAdapter
 from job_scraper.sites.working_nomads import WorkingNomadsAdapter
 from job_scraper.sites.freelancermap import FreelancermapAdapter
 from job_scraper.sites.sltn import SltnAdapter
+from job_scraper.sites.remoteok import RemoteOkAdapter
+from job_scraper.sites.arbeitnow import ArbeitnowAdapter
 from job_scraper.sites.base import SiteAdapter
 
 
@@ -102,6 +104,24 @@ class FixtureAwareSltnAdapter(SltnAdapter):
     def list_postings(self) -> Iterator[ListingStub]:
         for stub in super().list_postings():
             if stub.listing_id == "1069897":
+                yield stub
+
+
+class FixtureAwareRemoteOkAdapter(RemoteOkAdapter):
+    """Wrapper adapter that filters list_postings down to fixture-backed listings."""
+
+    def list_postings(self) -> Iterator[ListingStub]:
+        for stub in super().list_postings():
+            if stub.listing_id == "1139474":
+                yield stub
+
+
+class FixtureAwareArbeitnowAdapter(ArbeitnowAdapter):
+    """Wrapper adapter that filters list_postings down to fixture-backed listings."""
+
+    def list_postings(self) -> Iterator[ListingStub]:
+        for stub in super().list_postings():
+            if stub.listing_id == "56a4bfbc3632":
                 yield stub
 
 
@@ -258,6 +278,16 @@ def fixture_fetch_page():
             return load_fixture("pro_act", "listing.html")
         if url == HeroAdapter.LISTING_URL:
             return load_fixture("hero", "listing.html")
+        if url == RemoteOkAdapter.LISTING_URL:
+            return load_fixture_bytes("remoteok", "listing.json")
+        if "remoteok.com" in url and "1139474" in url:
+            return load_fixture_bytes("remoteok", "detail_1139474.html")
+        if url == ArbeitnowAdapter.LISTING_URL:
+            return load_fixture_bytes("arbeitnow", "listing.json")
+        if url == ArbeitnowAdapter.LISTING_URL + "?page=2":
+            return load_fixture_bytes("arbeitnow", "listing_2.json")
+        if "senior-ai-transformation-lead-berlin-410310" in url:
+            return load_fixture_bytes("arbeitnow", "detail_56a4bfbc3632.html")
         if url == SltnAdapter.LISTING_URL:
             return load_fixture("sltn", "listing.html")
         if "sltn.catsone.nl" in url and "1069897" in url:
@@ -360,6 +390,8 @@ ALL_SITE_IDS = [
     "working_nomads",
     "freelancermap",
     "sltn",
+    "remoteok",
+    "arbeitnow",
 ]
 
 
@@ -384,6 +416,8 @@ _ALL_SITE_MODULES = (
     "working_nomads",
     "freelancermap",
     "sltn",
+    "remoteok",
+    "arbeitnow",
 )
 
 
@@ -439,6 +473,8 @@ def test_integration_end_to_end(tmp_path: Path, fixture_fetch_page: Any) -> None
         "working_nomads": FixtureAwareWorkingNomadsAdapter,
         "freelancermap": FixtureAwareFreelancermapAdapter,
         "sltn": FixtureAwareSltnAdapter,
+        "remoteok": FixtureAwareRemoteOkAdapter,
+        "arbeitnow": FixtureAwareArbeitnowAdapter,
     }
 
     stone_interim_response = MagicMock()

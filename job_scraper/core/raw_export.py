@@ -1,11 +1,11 @@
 import jobstore
-from job_scraper.core.markdown_export import slugify
+from job_scraper.core.markdown_export import file_slug
 from job_scraper.core.models import JobPosting
 
 
 def filename_for(posting: JobPosting, ext: str) -> str:
-    """f"{posting.site_id}-{posting.listing_id}-{slugify(posting.title)}.{ext}" """
-    return f"{posting.site_id}-{posting.listing_id}-{slugify(posting.title)}.{ext}"
+    """f"{posting.site_id}-{posting.listing_id}-{file_slug(posting.title)}.{ext}" """
+    return f"{posting.site_id}-{posting.listing_id}-{file_slug(posting.title)}.{ext}"
 
 
 def write(posting: JobPosting, page: bytes, raw_dir: str, ext: str = "html") -> str:

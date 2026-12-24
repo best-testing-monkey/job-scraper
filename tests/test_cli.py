@@ -81,7 +81,7 @@ def test_rebuild_site_all_skips_not_rebuildable(temp_db, monkeypatch, capsys):
 
         # Check that other sites ARE in the called sites
         for site in all_sites:
-            if site not in ["working_nomads", "tender_link", "stone_interim"]:
+            if site not in ["working_nomads", "tender_link", "stone_interim", "remoteok", "arbeitnow"]:
                 assert site in called_sites
 
         # Check stderr messages for skipped sites

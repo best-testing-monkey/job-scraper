@@ -90,3 +90,18 @@ def test_cap_does_not_limit_stored_listings(scrape, monkeypatch):
     scrape(Adapter(["a", "b"]))
     monkeypatch.setattr("job_scraper.pipeline.MAX_NEW_PER_RUN", 1)
     assert scrape(Adapter(["a", "b"]), refresh=True)[1] == ["a", "b"]
+
+
+def test_partial_listing_marks_nothing_stale(scrape):
+    class Window(Adapter):
+        partial_listing = True
+
+    scrape(Window(["a", "b"]))
+    assert scrape(Window(["b"]))[0]["stale_marked"] == 0
+
+
+def test_long_title_still_gets_a_file(scrape):
+    scrape(Adapter(["x" * 40]))
+    long = Adapter(["y"])
+    long.list_postings = lambda: iter([ListingStub("y", "https://x/y", "word " * 100)])
+    assert scrape(long)[0]["written"] == 1
