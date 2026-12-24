@@ -20,6 +20,8 @@ Do this before writing code, and record the result in the ticket.
 | Completeness | Note whether the listing has all open postings or only the latest few | |
 | Overlap | Adds postings the existing sites lack | Only reposts another source |
 
+- Read `robots.txt` yourself: Python's `robotparser`, which the pipeline uses,
+  ignores `*` wildcards in paths.
 - The pipeline's own `robots.txt` check only tests `base_url`, and allows the
   site when `robots.txt` cannot be fetched. It does not replace this check.
 - Never use `--ignore-robots` to make a new adapter work.

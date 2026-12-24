@@ -49,6 +49,7 @@ Each ends as build, park or reject.
 
 | Site | Reason |
 |---|---|
+| Remotive | Terms section 8 bans automated access to the site without written permission, and `robots.txt` disallows `/api/*`. Parked |
 | Jobgether | Page answers 403 to plain HTTP. Parked: could try the stealth browser |
 | Malt | 403, including `robots.txt`; profile marketplace. Parked |
 | Between | Redirects to HeadFirst, which has an adapter. Rejected |
