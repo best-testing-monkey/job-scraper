@@ -14,12 +14,12 @@ site before building, and can still reject it.
    screenshots on boards with more than 1,000 open postings.
 3. Time limit in `test_settle_has_no_delay_on_static_page` loosened.
 
-## Phase 1: build (12 sites)
+## Phase 1: build (11 sites)
 
 | Batch | Sites | Source | Notes |
 |---|---|---|---|
 | A: feeds | Remote OK, Arbeitnow, Remotive | JSON API | All three ask for a link back and a source mention. Arbeitnow asks commercial users to get in touch. Remotive returned only 12 jobs. |
-| B: agencies | SLTN, ItaQ, LINKIT, DiVetro, CIMSOLUTIONS | Static HTML | SLTN uses the same CATS portal as FlexValue. |
+| B: agencies | SLTN, ItaQ, DiVetro, CIMSOLUTIONS | Static HTML | SLTN uses the same CATS portal as FlexValue. |
 | C: boards | TestDevJobs, Nodesk | Static HTML or sitemap | Nodesk aggregates, so expect duplicates. |
 | D: large boards | Jobbird, justjoin.it | Sitemap or HTML | The per-run limit applies. |
 
@@ -29,7 +29,7 @@ Live run: 12 seen, 12 written, 12 screenshots; second run 12 known.
 
 Phase 1 is finished: SLTN, Remote OK, Arbeitnow, DiVetro, ItaQ and TestDevJobs
 are connected (26 sites). Remotive, CIMSOLUTIONS, Nodesk, Jobbird and
-justjoin.it are parked, and LINKIT awaits a decision (see below).
+justjoin.it are parked (see below).
 
 ## Phase 2: look closer (8 sites)
 
@@ -52,7 +52,6 @@ Each ends as build, park or reject.
 |---|---|
 | Remotive | Terms section 8 bans automated access to the site without written permission, and `robots.txt` disallows `/api/*`. Parked |
 | CIMSOLUTIONS | Terms ban copying, storing and linking without written permission. Parked |
-| LINKIT | Disclaimer bans the same. Built but not connected; awaiting a decision |
 | Nodesk | Terms ban scraping and crawling, and restrict linking. Parked |
 | Jobbird | Terms ban copying without written permission. Parked |
 | justjoin.it | Terms not checked: `robots.txt` disallows the terms page. Parked |
