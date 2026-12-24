@@ -1,0 +1,51 @@
+{
+ "success": true,
+ "total": 4,
+ "limit": 2,
+ "opdrachten": [
+  {
+   "uid": "ayz60jo5v7cBo2KQ",
+   "titel": "Business Architect Rijksdoc",
+   "hoofd_profiel": "IT-architect",
+   "interim_management": false,
+   "expertises_aantal": 0,
+   "locatie": "Utrecht",
+   "regios": [
+    "midden"
+   ],
+   "regio_status": "ingevuld",
+   "uren": "40 uur per week",
+   "duur": "12 maanden (t/m 03-01-2028)",
+   "startdatum": "04-01-2027",
+   "gepubliceerdOp": "20261224T12:15:34",
+   "aangemaaktOp": "20261224T11:58:26",
+   "samenvatting": "Kandidaat beschikt over WO werk- en denkniveau. Toetsbaar in CV en motivatie (blijkend uit afgeronde WO opleiding en/of…",
+   "vacatureType": "inhuur",
+   "slug": "ayz60jo5v7cBo2KQ-business-architect-rijksdoc",
+   "deadline": "04-01-2027",
+   "sector": "Rijksoverheid",
+   "zzp_mogelijk": false
+  },
+  {
+   "uid": "ayVEq-K9k4-IAyPo",
+   "titel": "Informatieanalist",
+   "hoofd_profiel": "Business analist",
+   "interim_management": false,
+   "expertises_aantal": 0,
+   "locatie": "Apeldoorn",
+   "regios": [],
+   "regio_status": "leeg",
+   "uren": "36",
+   "duur": "11 maanden (tot en met 31-12-2027)",
+   "startdatum": "01-02-2027",
+   "gepubliceerdOp": "20261224T09:40:55",
+   "aangemaaktOp": "20261218T15:35:23",
+   "samenvatting": "HBO werk- en denkniveau\n\nJe hebt minimaal 3 jaar aantoonbaar en succesvol ervaring opgedaan in een relevant vakgebied…",
+   "vacatureType": "inhuur",
+   "slug": "ayVEq-K9k4-IAyPo-informatieanalist",
+   "deadline": "2027-01-05",
+   "sector": "Rijksoverheid",
+   "zzp_mogelijk": false
+  }
+ ]
+}

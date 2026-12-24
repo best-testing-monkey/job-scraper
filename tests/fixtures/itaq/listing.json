@@ -1,0 +1,51 @@
+{
+ "success": true,
+ "total": 4,
+ "limit": 2,
+ "opdrachten": [
+  {
+   "uid": "ayOxhdFBDfMyJhPn",
+   "titel": "Business Analist / Architect",
+   "hoofd_profiel": "Business analist",
+   "interim_management": false,
+   "expertises_aantal": 1,
+   "locatie": "Apeldoorn",
+   "regios": [
+    "oost"
+   ],
+   "regio_status": "ingevuld",
+   "uren": "36",
+   "duur": "6 maanden",
+   "startdatum": "04-01-2027",
+   "gepubliceerdOp": "20261217T11:15:46",
+   "aangemaaktOp": "20261217T10:55:17",
+   "samenvatting": "Kennis van de laatste state of the art technieken, (zoals bijvoorbeeld het met behulp van AI omzetten van wetgeving…",
+   "vacatureType": "inhuur",
+   "slug": "ayOxhdFBDfMyJhPn-business-analist-architect",
+   "deadline": "2026-12-24",
+   "sector": "Rijksoverheid",
+   "zzp_mogelijk": false
+  },
+  {
+   "uid": "itf2022d6235faa7",
+   "titel": "Teammanager APR",
+   "hoofd_profiel": "Interim management",
+   "interim_management": true,
+   "expertises_aantal": 0,
+   "locatie": "Zuid-Holland",
+   "regios": [],
+   "regio_status": "onbekend",
+   "uren": null,
+   "duur": null,
+   "startdatum": null,
+   "gepubliceerdOp": "20261208T12:07:40",
+   "aangemaaktOp": "20261208T12:07:40",
+   "samenvatting": "Als teammanager backoffice geef je dagelijks leiding aan een team van ongeveer 30 medewerkers binnen een…",
+   "vacatureType": "inhuur",
+   "slug": "itf2022d6235faa7-teammanager-apr",
+   "deadline": "28-12-2026",
+   "sector": "Overheid & publiek",
+   "zzp_mogelijk": null
+  }
+ ]
+}

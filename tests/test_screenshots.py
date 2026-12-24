@@ -212,7 +212,7 @@ def test_adapters_default_screenshot_skip_selectors_empty():
 
     for site_id, cls in SITE_REGISTRY.items():
         assert isinstance(cls.screenshot_skip_selectors, tuple)
-        if site_id != "ictergezocht":  # gate-page skip set in E14-S04
+        if site_id not in ("ictergezocht", "itaq"):  # gate pages, empty postings
             assert cls.screenshot_skip_selectors == ()
 
 
