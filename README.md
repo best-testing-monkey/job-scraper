@@ -90,6 +90,8 @@ are only caught by a missing page or a redirect.
   hours or workplace
 - `itaq` — ItaQ (leveranciersportaal.itaq.nl, via its public JSON API); newest
   first; the client name is only visible after login
+- `testdevjobs` — TestDevJobs (testdevjobs.com, testing jobs); no screenshots or
+  daily recheck (removed postings go stale); workplace only when marked remote
 - `pro_act` — Pro-Act IT (pro-act.nl/vacatures)
 - `hero` — Hero Interim (hero.eu/interim-opdrachten)
 - `flexvalue` — FlexValue (aanvragen.flexvalue.nl/careers); job URLs point at the public careers-portal ad page; the apply form lives under `/apply`

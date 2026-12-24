@@ -24,6 +24,7 @@ from . import (
     arbeitnow,
     divetro,
     itaq,
+    testdevjobs,
 )
 from job_scraper.sites.base import SiteAdapter
 
@@ -53,4 +54,5 @@ SITE_REGISTRY: dict[str, type[SiteAdapter]] = {
     arbeitnow.ArbeitnowAdapter.site_id: arbeitnow.ArbeitnowAdapter,
     divetro.DivetroAdapter.site_id: divetro.DivetroAdapter,
     itaq.ItaqAdapter.site_id: itaq.ItaqAdapter,
+    testdevjobs.TestDevJobsAdapter.site_id: testdevjobs.TestDevJobsAdapter,
 }

@@ -35,6 +35,7 @@ from job_scraper.sites.remoteok import RemoteOkAdapter
 from job_scraper.sites.arbeitnow import ArbeitnowAdapter
 from job_scraper.sites.divetro import DivetroAdapter
 from job_scraper.sites.itaq import ItaqAdapter
+from job_scraper.sites.testdevjobs import TestDevJobsAdapter
 from job_scraper.sites.base import SiteAdapter
 
 
@@ -142,6 +143,15 @@ class FixtureAwareItaqAdapter(ItaqAdapter):
     def list_postings(self) -> Iterator[ListingStub]:
         for stub in super().list_postings():
             if stub.listing_id == "ayOxhdFBDfMyJhPn":
+                yield stub
+
+
+class FixtureAwareTestDevJobsAdapter(TestDevJobsAdapter):
+    """Wrapper adapter that filters list_postings down to fixture-backed listings."""
+
+    def list_postings(self) -> Iterator[ListingStub]:
+        for stub in super().list_postings():
+            if stub.listing_id == "32966":
                 yield stub
 
 
@@ -320,6 +330,12 @@ def fixture_fetch_page():
             return load_fixture_bytes("itaq", "listing_2.json")
         if "/opdrachten/ayOxhdFBDfMyJhPn-" in url:
             return load_fixture_bytes("itaq", "detail_ayOxhdFBDfMyJhPn.html")
+        if url == TestDevJobsAdapter.LISTING_URL:
+            return load_fixture_bytes("testdevjobs", "listing.html")
+        if url == TestDevJobsAdapter.LISTING_URL + "/2":
+            return load_fixture_bytes("testdevjobs", "listing_2.html")
+        if "testdevjobs.com/job/" in url and "32966" in url:
+            return load_fixture_bytes("testdevjobs", "detail_32966.html")
         if url == SltnAdapter.LISTING_URL:
             return load_fixture("sltn", "listing.html")
         if "sltn.catsone.nl" in url and "1069897" in url:
@@ -426,6 +442,7 @@ ALL_SITE_IDS = [
     "arbeitnow",
     "divetro",
     "itaq",
+    "testdevjobs",
 ]
 
 
@@ -454,6 +471,7 @@ _ALL_SITE_MODULES = (
     "arbeitnow",
     "divetro",
     "itaq",
+    "testdevjobs",
 )
 
 
@@ -509,6 +527,7 @@ def test_integration_end_to_end(tmp_path: Path, fixture_fetch_page: Any) -> None
         "working_nomads": FixtureAwareWorkingNomadsAdapter,
         "freelancermap": FixtureAwareFreelancermapAdapter,
         "sltn": FixtureAwareSltnAdapter,
+        "testdevjobs": FixtureAwareTestDevJobsAdapter,
         "itaq": FixtureAwareItaqAdapter,
         "divetro": FixtureAwareDivetroAdapter,
         "remoteok": FixtureAwareRemoteOkAdapter,

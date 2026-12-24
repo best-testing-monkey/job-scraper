@@ -27,8 +27,9 @@ SLTN is built (2026-12-24). Site check: `robots.txt` allows it, no ban on
 automated access seen on the site or in its delivery terms, listings public.
 Live run: 12 seen, 12 written, 12 screenshots; second run 12 known.
 
-Next: the rest, two agents at a time. Registry, README, integration test and `rebuild.py` are wired once per
-batch.
+Phase 1 is finished: SLTN, Remote OK, Arbeitnow, DiVetro, ItaQ and TestDevJobs
+are connected (26 sites). Remotive, CIMSOLUTIONS, Nodesk, Jobbird and
+justjoin.it are parked, and LINKIT awaits a decision (see below).
 
 ## Phase 2: look closer (8 sites)
 
@@ -52,6 +53,9 @@ Each ends as build, park or reject.
 | Remotive | Terms section 8 bans automated access to the site without written permission, and `robots.txt` disallows `/api/*`. Parked |
 | CIMSOLUTIONS | Terms ban copying, storing and linking without written permission. Parked |
 | LINKIT | Disclaimer bans the same. Built but not connected; awaiting a decision |
+| Nodesk | Terms ban scraping and crawling, and restrict linking. Parked |
+| Jobbird | Terms ban copying without written permission. Parked |
+| justjoin.it | Terms not checked: `robots.txt` disallows the terms page. Parked |
 | Jobgether | Page answers 403 to plain HTTP. Parked: could try the stealth browser |
 | Malt | 403, including `robots.txt`; profile marketplace. Parked |
 | Between | Redirects to HeadFirst, which has an adapter. Rejected |
