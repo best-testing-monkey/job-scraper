@@ -13,7 +13,7 @@ from job_scraper.core.screenshot_backfill import backfill_screenshots
 from job_scraper.core.screenshot_prune import prune_small_screenshots
 from job_scraper.core.screenshots import browser_available
 from job_scraper.core.stale_sync import sync_stale_markers
-from job_scraper.pipeline import run
+from job_scraper.pipeline import check, run
 from job_scraper.sites.registry import SITE_REGISTRY
 
 
@@ -71,6 +71,23 @@ def main() -> None:
         "--no-screenshots",
         action="store_true",
         help="Skip taking screenshots (screenshot capture is on by default)",
+    )
+
+    check_parser = subparsers.add_parser(
+        "check", help="Check whether stored postings are still open; nothing new is scraped"
+    )
+    check_parser.add_argument(
+        "--site",
+        action="append",
+        dest="sites",
+        help="Site ID to check (repeatable, or use 'all'; default all)",
+    )
+    check_parser.add_argument("--db", default=None, help="Path to database (default: scraper.db)")
+    check_parser.add_argument(
+        "--jobs-dir", default=None, help="Path to jobs directory (default: jobs/)"
+    )
+    check_parser.add_argument(
+        "--ignore-robots", action="store_true", help="Bypass the robots.txt check"
     )
 
     rebuild_parser = subparsers.add_parser("rebuild", help="Rebuild jobs from raw pages")
@@ -173,7 +190,8 @@ def main() -> None:
         help="Folder holding scraper.db, jobs/, screenshots/ and raw/ (default: .)",
     )
 
-    for sub in (scrape_parser, rebuild_parser, screenshots_parser, stale_sync_parser, import_parser):
+    for sub in (scrape_parser, check_parser, rebuild_parser, screenshots_parser,
+                stale_sync_parser, import_parser):
         sub.add_argument(
             "--database-url",
             default=None,
@@ -184,11 +202,13 @@ def main() -> None:
     subparsers.add_parser("list-sites", help="List all available sites")
 
     args = parser.parse_args()
-    if args.command in ("scrape", "rebuild", "screenshots", "stale-sync", "import-local"):
+    if args.command in ("scrape", "check", "rebuild", "screenshots", "stale-sync", "import-local"):
         resolve_storage(args)
 
     if args.command == "scrape":
         handle_scrape(args)
+    elif args.command == "check":
+        handle_check(args)
     elif args.command == "rebuild":
         handle_rebuild(args)
     elif args.command == "screenshots":
@@ -284,6 +304,26 @@ def handle_scrape(args: argparse.Namespace) -> None:
         if site_id not in printed:
             print(f"{site_id}: {json.dumps(counters)}", flush=True)
 
+    if any("error" in counters for counters in results.values()):
+        sys.exit(1)
+
+
+def handle_check(args: argparse.Namespace) -> None:
+    site_ids = args.sites
+    if not site_ids or site_ids == ["all"]:
+        site_ids = sorted(SITE_REGISTRY.keys())
+
+    def on_site_done(site_id: str, counters: dict) -> None:
+        print(f"{site_id}: {json.dumps(counters)}", flush=True)
+
+    print(f"sites: {json.dumps(site_ids)}", flush=True)
+    results = check(
+        site_ids,
+        JobRepository(args.db),
+        args.jobs_dir,
+        ignore_robots=args.ignore_robots,
+        on_site_done=on_site_done,
+    )
     if any("error" in counters for counters in results.values()):
         sys.exit(1)
 

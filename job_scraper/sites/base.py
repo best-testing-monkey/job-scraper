@@ -4,6 +4,7 @@ from typing import Any, ClassVar, Iterator
 
 from scrapling.fetchers import Fetcher, StealthyFetcher
 
+from job_scraper.core import throttle
 from job_scraper.core.gone import GoneCheck, gone_reason, title_has_gone_marker
 from job_scraper.core.models import JobPosting, ListingStub
 
@@ -23,6 +24,11 @@ class PostingGone(Exception):
 
 
 def _get(strategy: "FetchStrategy", url: str, **kwargs: Any) -> Any:
+    """Every page request, paced and stopped by the site's rate limit."""
+    return throttle.request(lambda: _send(strategy, url, **kwargs))
+
+
+def _send(strategy: "FetchStrategy", url: str, **kwargs: Any) -> Any:
     if strategy == FetchStrategy.STATIC:
         return Fetcher.get(url, **kwargs)
     if strategy == FetchStrategy.STEALTH:

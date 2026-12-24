@@ -101,3 +101,12 @@ def test_expiry_line_is_listed_in_one_query(url):
     path.write_text("# A\n\n- Expired: 2026-01-02 (http 404)\n\n## Description\n\nx")
     jobstore.path("db://jobs/b.md").write_text("# B\n\n## Description\n\n- Expired: 2026-01-02 (no)")
     assert jobstore.files.expired_values("jobs") == {"a.md": "2026-01-02 (http 404)"}
+
+
+def test_site_limit_is_kept(url):
+    repo = JobRepository(url)
+    assert repo.site_limit("s") == (None, None, None, None)
+    repo.set_site_limit("s", 12, "2026-01-01T13:00:00", 3600, "2026-01-01T12:00:00")
+    repo.set_site_limit("s", 6, "2026-01-02T13:00:00", 7200, "2026-01-02T12:00:00")
+    assert JobRepository(url).site_limit("s") == (
+        6, "2026-01-02T13:00:00", 7200, "2026-01-02T12:00:00")

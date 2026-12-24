@@ -5,6 +5,7 @@ from typing import Any, ClassVar, Iterator
 
 from scrapling.fetchers import Fetcher
 
+from job_scraper.core import throttle
 from job_scraper.core.html_markdown import html_to_markdown
 from job_scraper.core.models import JobPosting, ListingStub
 from job_scraper.core.workplace import classify_workplace
@@ -26,7 +27,7 @@ class StoneInterimAdapter(SiteAdapter):
         self._link_cache: dict[str, str] = {}
 
     def list_postings(self) -> Iterator[ListingStub]:
-        response = Fetcher.post(
+        response = throttle.request(lambda: Fetcher.post(
             self.LISTING_API_URL,
             json={
                 "pageKind": "job-overview",
@@ -37,7 +38,7 @@ class StoneInterimAdapter(SiteAdapter):
                 "start_index": 0,
                 "page_size": 50,
             },
-        )
+        ))
         data = json.loads(response.body)
 
         for item in data.get("Items", []):

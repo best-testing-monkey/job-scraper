@@ -324,6 +324,12 @@ If at least 10 and more than half of a site's pages are missing or redirect,
 none of those is believed. `recheck_expiry = False` (HeadFirst) marks a
 `source_url` that is not the posting's own page.
 
+**Rate limits** (2026-12): every page request goes through `core/throttle.py`
+(also Stone Interim's POST; screenshot navigations are paced and watched). A 429
+raises `RateLimited`, a `BaseException` so no adapter swallows it, and ends that
+site's run before anything is marked stale. Pause and pace live in
+`site_limits`. `check` runs only the recheck, under the same limits.
+
 ### CLI (`cli.py`)
 
 ```

@@ -51,6 +51,15 @@ for new listings and for stale ones that reappear; others just get their
 remembered and skipped. The `known` counter reports how many. The price: edits to
 a posting are not noticed. `scrape --refresh` fetches everything.
 
+**Too many requests.** A site that answers 429 is left alone for 15 minutes,
+or longer if it says so (`Retry-After`) or does it again within two days (up to a
+day). From then on it gets at most 12 requests a minute, halved with every
+further 429, down to 2. This is kept in the `site_limits` table, so later runs
+obey it; delete the site's row to lift it.
+
+**Status check only.** `uv run python -m job_scraper check [--site <id>]` does
+the recheck below without looking for new listings.
+
 **Expired postings.** A site can keep listing a posting that is over, so `scrape`
 also fetches the page of every open stored posting of the site that it last
 fetched 24 hours or more ago. A posting is marked expired (`- Expired: date

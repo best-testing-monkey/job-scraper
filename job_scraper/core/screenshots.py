@@ -12,6 +12,7 @@ import jobstore
 
 from playwright.sync_api import sync_playwright
 
+from job_scraper.core import throttle
 from job_scraper.core.gone import GoneCheck, gone_reason
 
 logger = logging.getLogger(__name__)
@@ -127,6 +128,7 @@ def _capture_on_page(
     Raises on failure (callers turn that into False). ``response`` may be None
     (stealth path: the status is checked by the caller after the fetch).
     """
+    throttle.after(response)
     title = page.title()
     if _is_challenge(response, title) or (
         response is None and _title_is_challenge(title)
@@ -217,6 +219,7 @@ def _capture_stealth(
     response = StealthyFetcher.fetch(
         url, headless=True, timeout=timeout_ms, page_action=page_action
     )
+    throttle.after(response)
     if outcome["error"] is not None:
         raise outcome["error"]
     try:

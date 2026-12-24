@@ -50,6 +50,15 @@ class JobRepository:
             if column not in self.conn.columns("jobs"):
                 self.conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} TEXT")
         self.conn.execute("UPDATE jobs SET duplicate_of = NULL WHERE duplicate_of = id")
+        self.conn.ddl("""
+            CREATE TABLE IF NOT EXISTS site_limits (
+                site_id TEXT PRIMARY KEY,
+                per_minute INTEGER,
+                paused_until TEXT,
+                paused_seconds INTEGER,
+                last_429_at TEXT
+            )
+        """)
         # Listings dropped by the exclusion filter have no jobs row; remembering
         # them keeps their detail page from being fetched on every run.
         self.conn.ddl("""
@@ -60,6 +69,27 @@ class JobRepository:
                 UNIQUE(site_id, listing_id)
             )
         """)
+
+    def site_limit(self, site_id: str) -> tuple:
+        """(per_minute, paused_until, paused_seconds, last_429_at), Nones if never limited."""
+        row = self.conn.execute(
+            "SELECT per_minute, paused_until, paused_seconds, last_429_at "
+            "FROM site_limits WHERE site_id = ?",
+            (site_id,),
+        ).fetchone()
+        return tuple(row) if row else (None, None, None, None)
+
+    def set_site_limit(
+        self, site_id: str, per_minute: int, paused_until: str, paused_seconds: int,
+        last_429_at: str,
+    ) -> None:
+        self.conn.execute(
+            "INSERT INTO site_limits (site_id, per_minute, paused_until, paused_seconds, "
+            "last_429_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(site_id) DO UPDATE SET "
+            "per_minute = excluded.per_minute, paused_until = excluded.paused_until, "
+            "paused_seconds = excluded.paused_seconds, last_429_at = excluded.last_429_at",
+            (site_id, per_minute, paused_until, paused_seconds, last_429_at),
+        )
 
     def known_listings(self, site_id: str) -> dict[str, tuple[str, bool]]:
         """{listing_id: (title, is_duplicate)} of this site's non-stale rows."""

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import jobstore
 from jobstore.files import staged
 
+from job_scraper.core import throttle
 from job_scraper.core.db import JobRepository
 from job_scraper.core.filters import apply_dedup, is_excluded
 from job_scraper.core.markdown_export import (
@@ -91,6 +92,9 @@ def _recheck(adapter, repo, jobs_dir, run_started_at, today, gone, counters) -> 
             repo.mark_checked(adapter.site_id, listing_id, run_started_at)
         else:
             counters["check_failed"] += 1
+            why = reason.split(":")[0]  # "http 403", "TimeoutError"
+            failures = counters.setdefault("failures", {})
+            failures[why] = failures.get(why, 0) + 1
 
     fetched = counters["rechecked"] + counters["seen"] - counters["known"]
     if len(unsure) >= 10 and len(unsure) * 2 > fetched:
@@ -243,6 +247,7 @@ def run_site(
                 stem = stem_for(posting)
                 out_path = jobstore.path(screenshots_dir) / f"{stem}.png"
                 try:
+                    throttle.before()
                     with staged(out_path) as target:
                         ok = capture_element(
                             posting.source_url,
@@ -320,7 +325,48 @@ def run(
     the bypass is always visible in the run's output, not silent). Otherwise
     instantiate the adapter and call run_site(..., raw_dir=raw_dir). Returns
     {site_id: counters_dict} for every site actually run."""
+    def work(adapter, run_started_at, counters):
+        run_site(
+            adapter,
+            repo,
+            jobs_dir,
+            run_started_at,
+            raw_dir=raw_dir,
+            screenshots_dir=screenshots_dir,
+            counters=counters,
+            refresh=refresh,
+        )
+
+    return _for_sites(site_ids, repo, ignore_robots, on_site_done, work)
+
+
+def check(
+    site_ids: list[str],
+    repo: JobRepository,
+    jobs_dir: str,
+    ignore_robots: bool = False,
+    on_site_done: Callable[[str, dict], None] | None = None,
+) -> dict[str, dict]:
+    """Only check whether stored postings are still open: nothing new is looked
+    for. The same 24 hours, expiry rules and rate limits as a scrape."""
+
+    def work(adapter, run_started_at, counters):
+        counters.update(seen=0, known=0, rechecked=0, check_failed=0, expired=0)
+        today = datetime.now().date().isoformat()
+        _recheck(adapter, repo, jobs_dir, run_started_at, today, {}, counters)
+
+    return _for_sites(site_ids, repo, ignore_robots, on_site_done, work)
+
+
+def _for_sites(site_ids, repo, ignore_robots, on_site_done, work) -> dict[str, dict]:
+    """work(adapter, run_started_at, counters) for each site that is allowed and
+    not paused for rate limiting; a site's failure does not stop the others."""
     results = {}
+
+    def done(site_id, counters):
+        results[site_id] = counters
+        if on_site_done is not None:
+            on_site_done(site_id, counters)
 
     for site_id in site_ids:
         if site_id not in SITE_REGISTRY:
@@ -329,6 +375,16 @@ def run(
 
         adapter_class = SITE_REGISTRY[site_id]
         adapter = adapter_class()
+        limit = throttle.SiteLimit(repo, site_id)
+
+        if limit.paused_until():
+            print(
+                f"Notice: {site_id} answered 'too many requests'; left alone until "
+                f"{limit.paused_until()}",
+                file=sys.stderr,
+            )
+            done(site_id, {"rate_limited_until": limit.paused_until()})
+            continue
 
         if not robots_allowed(adapter.base_url):
             if ignore_robots:
@@ -347,22 +403,19 @@ def run(
         run_started_at = datetime.now().isoformat()
         counters: dict = {}
         try:
-            run_site(
-                adapter,
-                repo,
-                jobs_dir,
-                run_started_at,
-                raw_dir=raw_dir,
-                screenshots_dir=screenshots_dir,
-                counters=counters,
-                refresh=refresh,
+            with throttle.limited(limit):
+                work(adapter, run_started_at, counters)
+        except throttle.RateLimited as exc:
+            print(
+                f"Warning: {site_id}: too many requests; left alone until {exc.until}, "
+                f"then at most {limit.per_minute} requests a minute",
+                file=sys.stderr,
             )
-            results[site_id] = counters
+            counters["rate_limited_until"] = exc.until
         except Exception as exc:
             msg = f"{type(exc).__name__}: {exc}"
             print(f"Error: site {site_id} failed: {msg}", file=sys.stderr)
-            results[site_id] = {**counters, "error": msg}
-        if on_site_done is not None:
-            on_site_done(site_id, results[site_id])
+            counters["error"] = msg
+        done(site_id, counters)
 
     return results
