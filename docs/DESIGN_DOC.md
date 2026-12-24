@@ -306,6 +306,14 @@ for site in selected_sites:
     repo.mark_stale_not_seen_since(site.site_id, run_started_at)
 ```
 
+**Known listings** (2026-12): the detail page is fetched only for new listings
+and for stale ones that reappear. Other known listings only get `last_seen_at`
+updated, and listings dropped by the exclusion filter are remembered and
+skipped. The `known` counter reports how many; `scrape --refresh` fetches
+everything. So edits to a posting, and removed postings that a site still lists,
+are not noticed. `scrape` first prints `sites: [...]`, which `job-hunter` uses
+to show the progress of a fetch.
+
 ### CLI (`cli.py`)
 
 ```
