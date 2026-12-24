@@ -85,6 +85,9 @@ are only caught by a missing page or a redirect.
 - `arbeitnow` — Arbeitnow (arbeitnow.com, via its JSON API; link back required);
   no screenshots or daily recheck; rate limited, so a run with 300 new postings
   takes about 30 minutes
+- `divetro` — DiVetro (divetro.nl, via its WordPress API); client assignments and
+  DiVetro's own vacancies; no client or rate; own vacancies have no location,
+  hours or workplace
 - `pro_act` — Pro-Act IT (pro-act.nl/vacatures)
 - `hero` — Hero Interim (hero.eu/interim-opdrachten)
 - `flexvalue` — FlexValue (aanvragen.flexvalue.nl/careers); job URLs point at the public careers-portal ad page; the apply form lives under `/apply`

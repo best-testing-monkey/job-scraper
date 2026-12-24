@@ -33,6 +33,7 @@ from job_scraper.sites.freelancermap import FreelancermapAdapter
 from job_scraper.sites.sltn import SltnAdapter
 from job_scraper.sites.remoteok import RemoteOkAdapter
 from job_scraper.sites.arbeitnow import ArbeitnowAdapter
+from job_scraper.sites.divetro import DivetroAdapter
 from job_scraper.sites.base import SiteAdapter
 
 
@@ -122,6 +123,15 @@ class FixtureAwareArbeitnowAdapter(ArbeitnowAdapter):
     def list_postings(self) -> Iterator[ListingStub]:
         for stub in super().list_postings():
             if stub.listing_id == "56a4bfbc3632":
+                yield stub
+
+
+class FixtureAwareDivetroAdapter(DivetroAdapter):
+    """Wrapper adapter that filters list_postings down to fixture-backed listings."""
+
+    def list_postings(self) -> Iterator[ListingStub]:
+        for stub in super().list_postings():
+            if stub.listing_id == "48039":
                 yield stub
 
 
@@ -288,6 +298,12 @@ def fixture_fetch_page():
             return load_fixture_bytes("arbeitnow", "listing_2.json")
         if "senior-ai-transformation-lead-berlin-410310" in url:
             return load_fixture_bytes("arbeitnow", "detail_56a4bfbc3632.html")
+        if url == DivetroAdapter.LISTING_URL:
+            return load_fixture_bytes("divetro", "listing.json")
+        if url == DivetroAdapter.OWN_VACANCIES_URL:
+            return load_fixture_bytes("divetro", "vacancies.json")
+        if "medewerker-informatievoorziening-archiefmigratie" in url:
+            return load_fixture_bytes("divetro", "detail_48039.html")
         if url == SltnAdapter.LISTING_URL:
             return load_fixture("sltn", "listing.html")
         if "sltn.catsone.nl" in url and "1069897" in url:
@@ -392,6 +408,7 @@ ALL_SITE_IDS = [
     "sltn",
     "remoteok",
     "arbeitnow",
+    "divetro",
 ]
 
 
@@ -418,6 +435,7 @@ _ALL_SITE_MODULES = (
     "sltn",
     "remoteok",
     "arbeitnow",
+    "divetro",
 )
 
 
@@ -473,6 +491,7 @@ def test_integration_end_to_end(tmp_path: Path, fixture_fetch_page: Any) -> None
         "working_nomads": FixtureAwareWorkingNomadsAdapter,
         "freelancermap": FixtureAwareFreelancermapAdapter,
         "sltn": FixtureAwareSltnAdapter,
+        "divetro": FixtureAwareDivetroAdapter,
         "remoteok": FixtureAwareRemoteOkAdapter,
         "arbeitnow": FixtureAwareArbeitnowAdapter,
     }

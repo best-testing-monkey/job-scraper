@@ -12,7 +12,7 @@ Do this before writing code, and record the result in the ticket.
 | Check | Accept | Reject or park |
 |---|---|---|
 | `robots.txt` | Listing path **and** detail paths allowed for `*` | Disallowed, unless the site gave written permission |
-| Terms of use | No ban on automated access | Automated access is banned |
+| Terms of use and disclaimer | No ban on automated access, or on copying, storing or linking | Any of these is banned |
 | Access | Listings visible logged out | Login, paywall or invite needed for the listings |
 | Bot protection | None, or the page loads in the stealth browser | A CAPTCHA or challenge that needs solving by hand |
 | Content | Real postings with their own URL | Profile marketplace, procurement register, app-only links |
