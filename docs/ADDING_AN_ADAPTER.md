@@ -75,7 +75,7 @@ Examples: `pro_act.py` (static HTML), `sevenstars.py` (stealth, pagination),
   not; never guess. Site-specific fields go in `extra_fields`.
 - `source_url` is the page a person reads: not an API, apply or redirect URL.
 - `description` is Markdown via `html_to_markdown`, without forms, menus or
-  related postings.
+  related postings. Leave out the recruiter's sign-off and contact details.
 - Values must be stable between runs. A "3 days ago" text changes the content
   hash every time.
 

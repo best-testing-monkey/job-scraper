@@ -30,6 +30,7 @@ from job_scraper.sites.ictergezocht import IctergezochtAdapter
 from job_scraper.sites.wearedevelopers import WearedevelopersAdapter
 from job_scraper.sites.working_nomads import WorkingNomadsAdapter
 from job_scraper.sites.freelancermap import FreelancermapAdapter
+from job_scraper.sites.sltn import SltnAdapter
 from job_scraper.sites.base import SiteAdapter
 
 
@@ -92,6 +93,15 @@ class FixtureAwareSynprofsAdapter(SynprofsAdapter):
     def list_postings(self) -> Iterator[ListingStub]:
         for stub in super().list_postings():
             if stub.listing_id == "6930":  # We have detail_6930.html
+                yield stub
+
+
+class FixtureAwareSltnAdapter(SltnAdapter):
+    """Wrapper adapter that filters list_postings down to fixture-backed listings."""
+
+    def list_postings(self) -> Iterator[ListingStub]:
+        for stub in super().list_postings():
+            if stub.listing_id == "1069897":
                 yield stub
 
 
@@ -248,6 +258,10 @@ def fixture_fetch_page():
             return load_fixture("pro_act", "listing.html")
         if url == HeroAdapter.LISTING_URL:
             return load_fixture("hero", "listing.html")
+        if url == SltnAdapter.LISTING_URL:
+            return load_fixture("sltn", "listing.html")
+        if "sltn.catsone.nl" in url and "1069897" in url:
+            return load_fixture_bytes("sltn", "detail_1069897.html")
         if url == FlexValueAdapter.LISTING_URL:
             return load_fixture("flexvalue", "listing.html")
         if url == SynprofsAdapter.LISTING_URL:
@@ -345,6 +359,7 @@ ALL_SITE_IDS = [
     "wearedevelopers",
     "working_nomads",
     "freelancermap",
+    "sltn",
 ]
 
 
@@ -368,6 +383,7 @@ _ALL_SITE_MODULES = (
     "wearedevelopers",
     "working_nomads",
     "freelancermap",
+    "sltn",
 )
 
 
@@ -422,6 +438,7 @@ def test_integration_end_to_end(tmp_path: Path, fixture_fetch_page: Any) -> None
         "wearedevelopers": FixtureAwareWearedevelopersAdapter,
         "working_nomads": FixtureAwareWorkingNomadsAdapter,
         "freelancermap": FixtureAwareFreelancermapAdapter,
+        "sltn": FixtureAwareSltnAdapter,
     }
 
     stone_interim_response = MagicMock()

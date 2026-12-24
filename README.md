@@ -77,6 +77,8 @@ are only caught by a missing page or a redirect.
 
 ## Currently supported sites
 
+- `sltn` — SLTN (sltn.catsone.nl/careers/6575, a CATS portal) — all postings
+  are on one page, newest first; no client or rate
 - `pro_act` — Pro-Act IT (pro-act.nl/vacatures)
 - `hero` — Hero Interim (hero.eu/interim-opdrachten)
 - `flexvalue` — FlexValue (aanvragen.flexvalue.nl/careers); job URLs point at the public careers-portal ad page; the apply form lives under `/apply`

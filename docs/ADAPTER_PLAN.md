@@ -23,8 +23,11 @@ site before building, and can still reject it.
 | C: boards | TestDevJobs, Nodesk | Static HTML or sitemap | Nodesk aggregates, so expect duplicates. |
 | D: large boards | Jobbird, justjoin.it | Sitemap or HTML | The per-run limit applies. |
 
-One end-to-end adapter first (SLTN), to test the guide. Then two agents at a
-time. Registry, README, integration test and `rebuild.py` are wired once per
+SLTN is built (2026-12-24). Site check: `robots.txt` allows it, no ban on
+automated access seen on the site or in its delivery terms, listings public.
+Live run: 12 seen, 12 written, 12 screenshots; second run 12 known.
+
+Next: the rest, two agents at a time. Registry, README, integration test and `rebuild.py` are wired once per
 batch.
 
 ## Phase 2: look closer (8 sites)
