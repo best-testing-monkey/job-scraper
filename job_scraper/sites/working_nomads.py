@@ -3,6 +3,7 @@ import sys
 from typing import Any, Iterator
 from bs4 import BeautifulSoup
 
+from job_scraper.core.gone import expiry_notice
 from job_scraper.core.html_markdown import html_to_markdown
 from job_scraper.core.markdown_export import slugify
 from job_scraper.core.models import JobPosting, ListingStub
@@ -16,10 +17,15 @@ class WorkingNomadsAdapter(SiteAdapter):
     screenshot_selector = "div.jd-desktop div.jd-description"
     fetch_strategy: FetchStrategy = FetchStrategy.STATIC
     listing_paths = ("/jobs",)
+    expired_selectors = ("div.jd-expired-notice",)
     LISTING_URL: str = "https://www.workingnomads.com/api/exposed_jobs/"
 
     def __init__(self) -> None:
         self._job_cache: dict[str, dict[str, Any]] = {}
+        self._expired: dict[str, str] = {}
+
+    def expiry_of(self, listing_id: str) -> str | None:
+        return self._expired.get(listing_id)
 
     def list_postings(self) -> Iterator[ListingStub]:
         page = fetch_page(self.fetch_strategy, self.LISTING_URL)
@@ -108,6 +114,10 @@ class WorkingNomadsAdapter(SiteAdapter):
             except Exception:
                 break
             if (self._canonical(page) or "").rstrip("/") == candidate:
+                # The API keeps listing expired jobs; only this page says so.
+                notice = expiry_notice(page, self.expired_selectors)
+                if notice:
+                    self._expired[listing_id] = f"notice '{notice}'"
                 return candidate
         print(
             f"working_nomads: could not verify human URL for {listing_id}",

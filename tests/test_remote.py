@@ -27,6 +27,10 @@ class Adapter:
     fetch_strategy = None
     raw_format = "html"
     screenshot_selector = None
+    recheck_expiry = False
+
+    def expiry_of(self, listing_id):
+        return None
 
     def __init__(self, ids):
         self.ids = ids
@@ -90,3 +94,10 @@ def test_import_local(url, tmp_path):
     assert rows["2"]["duplicate_of"] == rows["1"]["id"]
     assert jobstore.path("db://jobs/pro_act-1-tester.md").read_text() == "# Tester"
     assert jobstore.path("db://raw/pro_act/pro_act-1-tester.html").read_bytes() == b"<html/>"
+
+
+def test_expiry_line_is_listed_in_one_query(url):
+    path = jobstore.path("db://jobs/a.md")
+    path.write_text("# A\n\n- Expired: 2026-01-02 (http 404)\n\n## Description\n\nx")
+    jobstore.path("db://jobs/b.md").write_text("# B\n\n## Description\n\n- Expired: 2026-01-02 (no)")
+    assert jobstore.files.expired_values("jobs") == {"a.md": "2026-01-02 (http 404)"}

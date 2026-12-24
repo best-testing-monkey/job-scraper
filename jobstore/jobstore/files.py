@@ -20,6 +20,7 @@ import jobstore
 SCHEME = "db://"
 _COMPRESSED = {"raw"}
 _STALE_RE = re.compile(r"^- Stale since:\s*(\d{4}-\d{2}-\d{2})\s*$")
+_EXPIRED_RE = re.compile(r"^- Expired:\s*(\d{4}-\d{2}-\d{2}.*?)\s*$")
 _ready: set[tuple[int, str]] = set()
 _local = threading.local()
 
@@ -49,17 +50,20 @@ def ensure_schema(db) -> None:
     db.ddl(
         "CREATE TABLE IF NOT EXISTS files (kind TEXT NOT NULL, name TEXT NOT NULL, "
         "content {blob} NOT NULL, mtime_ns {bigint} NOT NULL, stale_since TEXT, "
-        "PRIMARY KEY (kind, name))"
+        "expired TEXT, PRIMARY KEY (kind, name))"
     )
+    if "expired" not in db.columns("files"):
+        db.execute("ALTER TABLE files ADD COLUMN expired TEXT")
 
 
-def _stale_since(kind: str, data: bytes) -> str | None:
+def _header_value(kind: str, data: bytes, pattern: re.Pattern) -> str | None:
+    """A listing's header bullet, kept as a column so lists need one query."""
     if kind != "jobs":
         return None
     for line in data.decode("utf-8", "replace").split("\n"):
         if line.startswith("## "):
             break
-        match = _STALE_RE.match(line)
+        match = pattern.match(line)
         if match:
             return match.group(1)
     return None
@@ -75,9 +79,10 @@ def _unpack(kind: str, data) -> bytes:
 
 
 _UPSERT = (
-    "INSERT INTO files (kind, name, content, mtime_ns, stale_since) VALUES (?, ?, ?, ?, ?) "
+    "INSERT INTO files (kind, name, content, mtime_ns, stale_since, expired) VALUES (?, ?, ?, ?, ?, ?) "
     "ON CONFLICT (kind, name) DO UPDATE SET content = excluded.content, "
-    "mtime_ns = excluded.mtime_ns, stale_since = excluded.stale_since"
+    "mtime_ns = excluded.mtime_ns, stale_since = excluded.stale_since, "
+    "expired = excluded.expired"
 )
 
 
@@ -103,7 +108,8 @@ def write(kind: str, name: str, data: bytes, mtime_ns: int | None = None) -> Non
             return
         mtime_ns = time.time_ns()
     _cache().pop((jobstore.database_url(), kind, name), None)
-    _db().execute(_UPSERT, (kind, name, _pack(kind, data), mtime_ns, _stale_since(kind, data)))
+    _db().execute(_UPSERT, (kind, name, _pack(kind, data), mtime_ns, _header_value(kind, data, _STALE_RE),
+                           _header_value(kind, data, _EXPIRED_RE)))
 
 
 def write_many(kind: str, items: list[tuple[str, bytes, int]]) -> None:
@@ -112,7 +118,8 @@ def write_many(kind: str, items: list[tuple[str, bytes, int]]) -> None:
         _cache().pop((jobstore.database_url(), kind, name), None)
     _db().executemany(
         _UPSERT,
-        [(kind, n, _pack(kind, d), m, _stale_since(kind, d)) for n, d, m in items],
+        [(kind, n, _pack(kind, d), m, _header_value(kind, d, _STALE_RE),
+          _header_value(kind, d, _EXPIRED_RE)) for n, d, m in items],
     )
 
 
@@ -145,6 +152,14 @@ def prefetch(kind: str, page: int = 500) -> None:
 def stale_dates(kind: str = "jobs") -> dict[str, str | None]:
     """{name: stale_since} for every file of a kind, in one query."""
     rows = _db().execute("SELECT name, stale_since FROM files WHERE kind = ?", (kind,))
+    return {r[0]: r[1] for r in rows}
+
+
+def expired_values(kind: str = "jobs") -> dict[str, str | None]:
+    """{name: "date (reason)"} of the expired files of a kind, in one query."""
+    rows = _db().execute(
+        "SELECT name, expired FROM files WHERE kind = ? AND expired IS NOT NULL", (kind,)
+    )
     return {r[0]: r[1] for r in rows}
 
 

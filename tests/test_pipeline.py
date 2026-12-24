@@ -776,7 +776,8 @@ def test_gone_keeps_existing_stale_since(tmp_path: Path) -> None:
     assert tuple(_stale_row(repo, "B")) == (1, "2026-10-02")
     assert c["newly_stale"] == 0 and c["gone"] == 1
     md = (jobs / "gone-site-B-role-b.md").read_text()
-    assert "- Stale since: 2026-10-02" in md and "2026-10-09" not in md
+    assert "- Stale since: 2026-10-02" in md and "- Stale since: 2026-10-09" not in md
+    assert "- Expired: 2026-10-09 (" in md  # found gone, so also expired
 
 
 def test_gone_not_in_db_creates_no_row(tmp_path: Path) -> None:

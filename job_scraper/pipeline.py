@@ -1,6 +1,6 @@
 import sys
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import jobstore
 from jobstore.files import staged
@@ -8,9 +8,11 @@ from jobstore.files import staged
 from job_scraper.core.db import JobRepository
 from job_scraper.core.filters import apply_dedup, is_excluded
 from job_scraper.core.markdown_export import (
+    expired_line,
     filename_for,
     md_path_for,
     screenshot_relpath,
+    set_expired_line,
     set_stale_line,
     source_line_differs,
     stem_for,
@@ -19,8 +21,90 @@ from job_scraper.core.markdown_export import (
 from job_scraper.core.raw_export import write as write_raw
 from job_scraper.core.robots import robots_allowed
 from job_scraper.core.screenshots import capture_element
-from job_scraper.sites.base import FetchStrategy, PostingGone, SiteAdapter, fetch_page
+from job_scraper.sites.base import (
+    FetchStrategy,
+    PostingGone,
+    SiteAdapter,
+    check_posting,
+    fetch_page,
+)
 from job_scraper.sites.registry import SITE_REGISTRY
+
+
+# An open posting's detail page is fetched again once this old.
+RECHECK_AFTER = timedelta(hours=24)
+# As long as the app still shows a delisted posting.
+STALE_STILL_OPEN = timedelta(days=2)
+
+
+def _expire(repo, adapter, jobs_dir, listing_id, reason, checked_at, today) -> bool:
+    """Record that a stored posting is over. False if there is no such posting."""
+    title = repo.title_of(adapter.site_id, listing_id)
+    if title is None:
+        return False
+    repo.mark_expired(adapter.site_id, listing_id, checked_at, today, reason)
+    set_expired_line(
+        str(md_path_for(jobs_dir, adapter.site_id, listing_id, title)),
+        expired_line(today, reason),
+    )
+    print(f"Notice: {adapter.site_id} {listing_id} has expired: {reason}", file=sys.stderr)
+    return True
+
+
+def _recheck(adapter, repo, jobs_dir, run_started_at, today, gone, counters) -> None:
+    """Expire what is gone: the postings in `gone` ({listing_id: reason}, found
+    while scraping) and the stored ones whose detail page is due for a check."""
+    now = datetime.fromisoformat(run_started_at)
+    due = []
+    if adapter.recheck_expiry:
+        due = repo.due_for_check(
+            adapter.site_id,
+            (now - RECHECK_AFTER).isoformat(),
+            (datetime.fromisoformat(today) - STALE_STILL_OPEN).date().isoformat(),
+        )
+    if due:
+        print(f"{adapter.site_id}: rechecking {len(due)} stored postings", file=sys.stderr)
+    # A missing page or a redirect can also be an outage or a block, so these
+    # wait until the whole site has been looked at. A notice cannot.
+    unsure: dict[str, str] = {}
+
+    def found(listing_id, reason):
+        if reason.startswith("notice "):
+            counters["expired"] += _expire(
+                repo, adapter, jobs_dir, listing_id, reason, run_started_at, today
+            )
+        else:
+            unsure[listing_id] = reason
+
+    for listing_id, reason in gone.items():
+        found(listing_id, reason)
+    for listing_id, _title, url in due:
+        if listing_id in gone or not url.startswith(("http://", "https://")):
+            continue
+        state, reason = check_posting(
+            adapter.fetch_strategy, url, adapter.gone_check(listing_id)
+        )
+        counters["rechecked"] += 1
+        if state == "gone":
+            found(listing_id, reason)
+        elif state == "live":
+            repo.mark_checked(adapter.site_id, listing_id, run_started_at)
+        else:
+            counters["check_failed"] += 1
+
+    fetched = counters["rechecked"] + counters["seen"] - counters["known"]
+    if len(unsure) >= 10 and len(unsure) * 2 > fetched:
+        print(
+            f"Warning: {adapter.site_id}: {len(unsure)} of {fetched} pages are missing or "
+            "redirect; treating as an outage/block, not marking them expired",
+            file=sys.stderr,
+        )
+        counters["expired_suppressed"] = len(unsure)
+        return
+    for listing_id, reason in unsure.items():
+        counters["expired"] += _expire(
+            repo, adapter, jobs_dir, listing_id, reason, run_started_at, today
+        )
 
 
 def run_site(
@@ -34,7 +118,9 @@ def run_site(
     counters: dict | None = None,
     refresh: bool = False,
 ) -> dict:
-    """Unless refresh is True, a ListingStub that is already known gets no
+    """Stored postings not fetched for 24 hours are checked again and marked
+    expired when their page is gone or says so (see _recheck).
+    Unless refresh is True, a ListingStub that is already known gets no
     detail fetch: a non-stale stored row (with its markdown file, if it is not
     a duplicate) only has last_seen_at updated, and a remembered excluded
     listing is skipped. Changes to such postings, and their removal while the
@@ -80,10 +166,14 @@ def run_site(
             "gone": 0,
             "gone_suppressed": 0,
             "known": 0,
+            "rechecked": 0,
+            "check_failed": 0,
+            "expired": 0,
         }
     )
     gone_ids: list[str] = []
     known_ids: list[str] = []
+    gone_reasons: dict[str, str] = {}
     excluded = repo.excluded_listings(adapter.site_id)
     known = {} if refresh else repo.known_listings(adapter.site_id)
     if known:
@@ -115,12 +205,18 @@ def run_site(
         except PostingGone as exc:
             counters["gone"] += 1
             gone_ids.append(stub.listing_id)
+            gone_reasons[stub.listing_id] = exc.reason
             print(
                 f"Notice: {adapter.site_id} {stub.listing_id} is gone ({exc.reason})",
                 file=sys.stderr,
             )
             continue
         posting = adapter.parse_detail(stub, page)
+        notice = adapter.expiry_of(stub.listing_id)
+        if notice:
+            # Not stored if new; a stored one is marked expired below.
+            gone_reasons[stub.listing_id] = notice
+            continue
 
         if raw_dir:
             write_raw(posting, page, raw_dir, ext=adapter.raw_format)
@@ -134,6 +230,7 @@ def run_site(
 
         posting, dup_id = apply_dedup(posting, repo)
         changed = repo.upsert(posting, seen_at=run_started_at)
+        repo.mark_checked(posting.site_id, posting.listing_id, run_started_at)
 
         if dup_id is not None:
             repo.set_duplicate_of(posting.site_id, posting.listing_id, dup_id)
@@ -176,6 +273,10 @@ def run_site(
                 str(md_path_for(jobs_dir, posting.site_id, posting.listing_id, posting.title)),
                 None,
             )
+            set_expired_line(
+                str(md_path_for(jobs_dir, posting.site_id, posting.listing_id, posting.title)),
+                None,
+            )
 
     repo.touch_seen(adapter.site_id, known_ids, run_started_at)
 
@@ -196,6 +297,8 @@ def run_site(
         set_stale_line(str(md_path_for(jobs_dir, adapter.site_id, listing_id, title)), today)
     counters["stale_marked"] = stale_count
     counters["newly_stale"] = len(newly)
+
+    _recheck(adapter, repo, jobs_dir, run_started_at, today, gone_reasons, counters)
 
     return counters
 

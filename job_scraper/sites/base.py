@@ -4,7 +4,7 @@ from typing import Any, ClassVar, Iterator
 
 from scrapling.fetchers import Fetcher, StealthyFetcher
 
-from job_scraper.core.gone import GoneCheck, gone_reason
+from job_scraper.core.gone import GoneCheck, gone_reason, title_has_gone_marker
 from job_scraper.core.models import JobPosting, ListingStub
 
 
@@ -20,6 +20,37 @@ class PostingGone(Exception):
         self.url = url
         self.reason = reason
         super().__init__(f"{url}: {reason}")
+
+
+def _get(strategy: "FetchStrategy", url: str, **kwargs: Any) -> Any:
+    if strategy == FetchStrategy.STATIC:
+        return Fetcher.get(url, **kwargs)
+    if strategy == FetchStrategy.STEALTH:
+        return StealthyFetcher.fetch(url, headless=True, **kwargs)
+    raise NotImplementedError(f"Fetch strategy {strategy.value} not yet implemented")
+
+
+def check_posting(strategy: "FetchStrategy", url: str, gone_check: GoneCheck) -> tuple[str, str | None]:
+    """Is a stored posting still open? ("gone", reason), ("live", None), or
+    ("unknown", why) when the check itself failed: a timeout, block, bot
+    challenge or server error says nothing about the posting."""
+    try:
+        resp = _get(strategy, url)
+    except Exception as exc:
+        return "unknown", f"{type(exc).__name__}: {exc}"
+    status = getattr(resp, "status", None)
+    if status not in (404, 410):
+        if status is None or not 200 <= status < 300:
+            return "unknown", f"http {status}"
+        if _is_challenge_page(resp.body):
+            return "unknown", "bot challenge"
+    reason = gone_reason(status, url, getattr(resp, "url", None), resp.body, gone_check)
+    return ("gone", reason) if reason else ("live", None)
+
+
+def _is_challenge_page(body: bytes) -> bool:
+    markers = ("just a moment", "attention required")
+    return title_has_gone_marker(body, markers) is not None
 
 
 def fetch_page(strategy: "FetchStrategy", url: str, *, gone_check: GoneCheck | None = None, **kwargs: Any) -> bytes:
@@ -43,12 +74,7 @@ def fetch_page(strategy: "FetchStrategy", url: str, *, gone_check: GoneCheck | N
     posting is gone (404/410 status, redirect to listing page, or gone markers
     in title/h1). Raises PostingGone if any indicator is found. With gone_check=None,
     the function behaves exactly as before."""
-    if strategy == FetchStrategy.STATIC:
-        resp = Fetcher.get(url, **kwargs)
-    elif strategy == FetchStrategy.STEALTH:
-        resp = StealthyFetcher.fetch(url, headless=True, **kwargs)
-    else:
-        raise NotImplementedError(f"Fetch strategy {strategy.value} not yet implemented")
+    resp = _get(strategy, url, **kwargs)
 
     if gone_check is not None:
         status = getattr(resp, "status", None)
@@ -91,10 +117,21 @@ class SiteAdapter(ABC):
     gone_markers: ClassVar[tuple[str, ...]] = ()
     """Case-insensitive texts of a soft-404 page, matched against <title>/<h1> only."""
 
+    expired_selectors: ClassVar[tuple[str, ...]] = ()
+    """CSS selectors of the notice an expired posting's page shows while still
+    answering 200."""
+    recheck_expiry: ClassVar[bool] = True
+    """False when source_url is not a page of the posting itself."""
+
+    def expiry_of(self, listing_id: str) -> str | None:
+        """Why parse_detail found this posting expired on a page it fetched itself."""
+        return None
+
     @classmethod
     def gone_check(cls, listing_id: str = "") -> GoneCheck:
         """Return a GoneCheck configured for this adapter."""
-        return GoneCheck(listing_id, cls.listing_paths, cls.gone_markers)
+        return GoneCheck(listing_id, cls.listing_paths, cls.gone_markers,
+                         cls.expired_selectors)
 
     @abstractmethod
     def list_postings(self) -> Iterator[ListingStub]: ...

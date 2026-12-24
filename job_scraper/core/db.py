@@ -38,11 +38,17 @@ class JobRepository:
                 is_stale INTEGER NOT NULL DEFAULT 0,
                 stale_since TEXT,
                 duplicate_of {bigint} REFERENCES jobs(id),
+                checked_at TEXT,
+                expired_at TEXT,
+                expired_reason TEXT,
                 UNIQUE(site_id, listing_id)
             )
         """)
         if "stale_since" not in self.conn.columns("jobs"):
             self.conn.execute("ALTER TABLE jobs ADD COLUMN stale_since TEXT")
+        for column in ("checked_at", "expired_at", "expired_reason"):
+            if column not in self.conn.columns("jobs"):
+                self.conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} TEXT")
         self.conn.execute("UPDATE jobs SET duplicate_of = NULL WHERE duplicate_of = id")
         # Listings dropped by the exclusion filter have no jobs row; remembering
         # them keeps their detail page from being fetched on every run.
@@ -310,6 +316,51 @@ class JobRepository:
                 posting.site_id, posting.listing_id, posting.title,
                 posting.client, posting.location,
             )
+
+    def due_for_check(self, site_id: str, checked_before: str, stale_from: str) -> list[tuple[str, str, str]]:
+        """(listing_id, title, source_url) of open postings whose detail page was
+        last fetched at or before checked_before. Open: not expired, not a
+        duplicate, and not delisted before stale_from."""
+        cursor = self.conn.execute(
+            "SELECT listing_id, title, source_url FROM jobs WHERE site_id = ? "
+            "AND expired_at IS NULL AND duplicate_of IS NULL "
+            "AND (is_stale = 0 OR stale_since >= ?) "
+            "AND COALESCE(checked_at, first_seen_at) <= ? ORDER BY listing_id",
+            (site_id, stale_from, checked_before),
+        )
+        return [(r[0], r[1], r[2]) for r in cursor.fetchall()]
+
+    def title_of(self, site_id: str, listing_id: str) -> str | None:
+        row = self.conn.execute(
+            "SELECT title FROM jobs WHERE site_id = ? AND listing_id = ? AND duplicate_of IS NULL",
+            (site_id, listing_id),
+        ).fetchone()
+        return row[0] if row else None
+
+    def mark_checked(self, site_id: str, listing_id: str, checked_at: str) -> None:
+        """The detail page was fetched and the posting is open."""
+        self.conn.execute(
+            "UPDATE jobs SET checked_at = ?, expired_at = NULL, expired_reason = NULL "
+            "WHERE site_id = ? AND listing_id = ?",
+            (checked_at, site_id, listing_id),
+        )
+
+    def mark_expired(
+        self, site_id: str, listing_id: str, checked_at: str, expired_at: str, reason: str
+    ) -> None:
+        self.conn.execute(
+            "UPDATE jobs SET checked_at = ?, expired_at = COALESCE(expired_at, ?), "
+            "expired_reason = ? WHERE site_id = ? AND listing_id = ?",
+            (checked_at, expired_at, reason, site_id, listing_id),
+        )
+
+    def list_expired(self) -> list[tuple[str, str, str, str, str]]:
+        """(site_id, listing_id, title, expired_at, expired_reason)."""
+        cursor = self.conn.execute(
+            "SELECT site_id, listing_id, title, expired_at, expired_reason FROM jobs "
+            "WHERE expired_at IS NOT NULL AND duplicate_of IS NULL ORDER BY site_id, listing_id"
+        )
+        return [tuple(r) for r in cursor.fetchall()]
 
     def site_rows(self, site_id: str) -> list:
         return self.conn.execute(

@@ -49,8 +49,17 @@ uv run python -m job_scraper stale-sync
 for new listings and for stale ones that reappear; others just get their
 `last_seen_at` updated, and listings dropped by the exclusion filter are
 remembered and skipped. The `known` counter reports how many. The price: edits to
-a posting are not noticed, and neither is a removed posting that the site still
-lists. `scrape --refresh` fetches everything.
+a posting are not noticed. `scrape --refresh` fetches everything.
+
+**Expired postings.** A site can keep listing a posting that is over, so `scrape`
+also fetches the page of every open stored posting of the site that it last
+fetched 24 hours or more ago. A posting is marked expired (`- Expired: date
+(reason)` in its markdown) when the page answers 404 or 410, redirects to a
+listing page, or shows the site's expiry notice. A timeout, block, bot challenge
+or server error changes nothing. The first run after a long pause checks every
+stored posting, one by one, so it takes much longer. Expiry notices are known for
+`working_nomads` (and the "job not found" heading of `sevenstars`); other sites
+are only caught by a missing page or a redirect.
 
 **Stale postings.** The markdown bullet `- Stale since: YYYY-MM-DD` is written by `scrape` when a posting disappears and removed when it returns. `stale-sync` repairs/backfills it from `scraper.db`; stale rows without a date are dated with the day the command runs. The app hides a stale posting 3 days after that date.
 

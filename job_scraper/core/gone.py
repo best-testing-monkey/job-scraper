@@ -3,6 +3,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from urllib.parse import unquote, urlsplit
 
+from bs4 import BeautifulSoup
+
 _MAX_CHARS = 300000
 _TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 _H1_RE = re.compile(r"<h1[^>]*>(.*?)</h1>", re.IGNORECASE | re.DOTALL)
@@ -15,6 +17,7 @@ class GoneCheck:
     listing_id: str = ""
     listing_paths: tuple[str, ...] = ()
     gone_markers: tuple[str, ...] = ()
+    expired_selectors: tuple[str, ...] = ()
 
 
 def _normalise(url: str) -> tuple[str, str]:
@@ -78,6 +81,21 @@ def title_has_gone_marker(body: bytes | str, markers: Sequence[str]) -> str | No
     return None
 
 
+def expiry_notice(body: bytes | str, selectors: Sequence[str]) -> str | None:
+    """The text of the first element matching one of the site's expiry selectors.
+    Elements, not words: a description that says "expired" does not match."""
+    if not selectors:
+        return None
+    soup = BeautifulSoup(_as_text(body), "html.parser")
+    for selector in selectors:
+        element = soup.select_one(selector)
+        if element is not None:
+            text = _SPACE_RE.sub(" ", element.get_text(" ")).strip()
+            sentence = text.split(". ")[0].rstrip(".")
+            return sentence[:100] or selector
+    return None
+
+
 def gone_reason(
     status: int | None,
     requested_url: str,
@@ -95,4 +113,7 @@ def gone_reason(
         marker = title_has_gone_marker(body, check.gone_markers)
         if marker:
             return f"marker '{marker}'"
+        notice = expiry_notice(body, check.expired_selectors)
+        if notice:
+            return f"notice '{notice}'"
     return None

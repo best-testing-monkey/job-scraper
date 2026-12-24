@@ -115,4 +115,12 @@ def rebuild_site(site_id: str, repo: JobRepository, jobs_dir: str, raw_dir: str)
         )
         counters["rebuilt"] += 1
 
+    # Rewriting a file drops its expiry line.
+    for expired_site, listing_id, title, expired_at, reason in repo.list_expired():
+        if expired_site == site_id:
+            markdown_export.set_expired_line(
+                str(markdown_export.md_path_for(jobs_dir, site_id, listing_id, title)),
+                markdown_export.expired_line(expired_at, reason),
+            )
+
     return counters

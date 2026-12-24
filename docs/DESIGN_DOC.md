@@ -310,9 +310,19 @@ for site in selected_sites:
 and for stale ones that reappear. Other known listings only get `last_seen_at`
 updated, and listings dropped by the exclusion filter are remembered and
 skipped. The `known` counter reports how many; `scrape --refresh` fetches
-everything. So edits to a posting, and removed postings that a site still lists,
-are not noticed. `scrape` first prints `sites: [...]`, which `job-hunter` uses
+everything. So edits to a posting are not noticed. `scrape` first prints `sites: [...]`, which `job-hunter` uses
 to show the progress of a fetch.
+
+**Expired postings** (2026-12): after a site's listing, `run_site` fetches the
+`source_url` of each open row whose `checked_at` (else `first_seen_at`) is 24
+hours old, with `check_posting`, which answers gone, live or unknown. Gone rows
+get `expired_at`/`expired_reason` and an `- Expired:` markdown line.
+`expired_selectors` on an adapter names the element of a notice served with 200;
+matching elements rather than words keeps a description that says "expired"
+open. Working Nomads also needs this while resolving a new listing's human URL.
+If at least 10 and more than half of a site's pages are missing or redirect,
+none of those is believed. `recheck_expiry = False` (HeadFirst) marks a
+`source_url` that is not the posting's own page.
 
 ### CLI (`cli.py`)
 

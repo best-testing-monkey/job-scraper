@@ -79,6 +79,7 @@ class HeadfirstAdapter(SiteAdapter):
     site_id: str = "headfirst"
     base_url: str = "https://www.headfirst.nl"
     fetch_strategy: FetchStrategy = FetchStrategy.STATIC
+    recheck_expiry = False  # source_url is the listing page
     screenshot_selector = None  # no description scraped; source_url may be an overview page
     LISTING_URL: str = "https://www.headfirst.nl/vind-opdrachten/"
 

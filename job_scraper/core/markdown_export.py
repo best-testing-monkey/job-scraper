@@ -331,3 +331,32 @@ def set_stale_line(md_path: str, stale_since: str | None) -> bool:
 
     file_path.write_text(new_content)
     return True
+
+
+def expired_line(expired_at: str, reason: str) -> str:
+    return f"{expired_at} ({' '.join(reason.split())})"
+
+
+def set_expired_line(md_path: str, value: str | None) -> bool:
+    """Sets, or with None removes, the '- Expired:' bullet of a listing's header.
+    Returns True if the file changed; a missing file is left alone."""
+    file_path = jobstore.path(md_path)
+    if not file_path.exists():
+        return False
+    original = file_path.read_text()
+    lines = original.split("\n")
+    try:
+        end = lines.index("## Description")
+    except ValueError:
+        return False
+    header = [l for l in lines[:end] if not l.startswith("- Expired:")]
+    if value:
+        at = len(header)
+        while at and not header[at - 1].strip():
+            at -= 1
+        header.insert(at, f"- Expired: {value}")
+    content = "\n".join(header + lines[end:])
+    if content == original:
+        return False
+    file_path.write_text(content)
+    return True

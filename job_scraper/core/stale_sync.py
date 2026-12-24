@@ -1,5 +1,10 @@
 from job_scraper.core.db import JobRepository
-from job_scraper.core.markdown_export import md_path_for, set_stale_line
+from job_scraper.core.markdown_export import (
+    expired_line,
+    md_path_for,
+    set_expired_line,
+    set_stale_line,
+)
 
 
 def sync_stale_markers(repo: JobRepository, jobs_dir: str, today: str) -> dict[str, int]:
@@ -27,5 +32,10 @@ def sync_stale_markers(repo: JobRepository, jobs_dir: str, today: str) -> dict[s
                 counters["written"] += 1
         elif set_stale_line(str(md), None):
             counters["cleared"] += 1
+
+    for site_id, listing_id, title, expired_at, reason in repo.list_expired():
+        md = md_path_for(jobs_dir, site_id, listing_id, title)
+        if set_expired_line(str(md), expired_line(expired_at, reason)):
+            counters["expired_written"] = counters.get("expired_written", 0) + 1
 
     return counters
