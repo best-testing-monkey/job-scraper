@@ -55,7 +55,7 @@ class FakeAdapter(SiteAdapter):
                 source_url=stub.detail_url,
                 title=stub.title,
                 client="Tech Startup",
-                description="zzp niet toegestaan - this is excluded",
+                description="zzp niet toegestaan - still stored",
             )
         elif stub.listing_id == "job-3":
             return JobPosting(
@@ -107,9 +107,9 @@ def test_run_site_basic(tmp_path: Path) -> None:
         counters = run_site(adapter, repo, str(jobs_dir), "2023-01-01T00:00:00")
 
     assert counters["seen"] == 3
-    assert counters["excluded"] == 1
+    assert counters["deferred"] == 0
     assert counters["duplicates"] == 0
-    assert counters["written"] == 2
+    assert counters["written"] == 3
     assert counters["stale_marked"] == 0
     assert counters["screenshots_skipped"] == 0
 
@@ -129,8 +129,7 @@ def test_run_site_saves_raw_pages_when_raw_dir_given(tmp_path: Path) -> None:
         mock_fetch.return_value = b"<html>raw page</html>"
         run_site(adapter, repo, str(jobs_dir), "2023-01-01T00:00:00", raw_dir=str(raw_dir))
 
-    # Raw pages are saved unconditionally, including for the excluded job-2
-    # posting — filtering logic can change later without losing the source.
+    # Raw pages are saved unconditionally, for every posting.
     assert (raw_dir / "fake-site" / "fake-site-job-1-python-developer.html").read_bytes() == (
         b"<html>raw page</html>"
     )
@@ -164,7 +163,7 @@ def test_run_site_with_duplicates(tmp_path: Path) -> None:
         mock_fetch.return_value = None
 
         first_run = run_site(adapter, repo, str(jobs_dir), "2023-01-01T00:00:00")
-        assert first_run["written"] == 2
+        assert first_run["written"] == 3
 
         second_run = run_site(adapter, repo, str(jobs_dir), "2023-01-02T00:00:00")
         assert second_run["written"] == 0
@@ -196,8 +195,8 @@ def test_run_with_registry_entry(tmp_path: Path) -> None:
 
     assert "fake-site" in results
     assert results["fake-site"]["seen"] == 3
-    assert results["fake-site"]["excluded"] == 1
-    assert results["fake-site"]["written"] == 2
+    assert results["fake-site"]["deferred"] == 0
+    assert results["fake-site"]["written"] == 3
 
 
 def test_run_with_robots_disallowed(tmp_path: Path) -> None:
@@ -272,7 +271,7 @@ def test_screenshot_success(tmp_path: Path) -> None:
     assert cap.call_args_list[0].args[:2] == ("https://fake-site.example.com/job/1", "div.desc")
     md = (tmp_path / "jobs" / f"{_STEM1}.md").read_text()
     assert f"- Screenshot: screenshots/{_STEM1}.png" in md
-    assert counters["screenshots_taken"] == 2
+    assert counters["screenshots_taken"] == 3
     assert counters["screenshots_failed"] == 0
 
 
@@ -280,16 +279,16 @@ def test_screenshot_false(tmp_path: Path) -> None:
     counters, _ = _run_shots(tmp_path, ShotAdapter(), str(tmp_path / "shots"), return_value=False)
     md = (tmp_path / "jobs" / f"{_STEM1}.md").read_text()
     assert "- Screenshot:" not in md
-    assert counters["written"] == 2
-    assert counters["screenshots_failed"] == 2
+    assert counters["written"] == 3
+    assert counters["screenshots_failed"] == 3
 
 
 def test_screenshot_raises(tmp_path: Path) -> None:
     counters, _ = _run_shots(
         tmp_path, ShotAdapter(), str(tmp_path / "shots"), side_effect=RuntimeError("boom")
     )
-    assert counters["written"] == 2
-    assert counters["screenshots_failed"] == 2
+    assert counters["written"] == 3
+    assert counters["screenshots_failed"] == 3
 
 
 def test_screenshot_existing_png_kept(tmp_path: Path) -> None:
@@ -335,12 +334,12 @@ def test_screenshot_stealth_flag(tmp_path: Path) -> None:
 def test_screenshot_none_counts_skipped(tmp_path: Path) -> None:
     shots = str(tmp_path / "shots")
     counters, cap = _run_shots(tmp_path, ShotAdapter(), shots, return_value=None)
-    assert counters["screenshots_skipped"] == 2
+    assert counters["screenshots_skipped"] == 3
     assert counters["screenshots_failed"] == 0
     assert counters["screenshots_taken"] == 0
     md = (tmp_path / "jobs" / f"{_STEM1}.md").read_text()
     assert "- Screenshot:" not in md
-    assert counters["written"] == 2
+    assert counters["written"] == 3
 
 
 def test_screenshot_pre_actions_and_skip_selectors_passed(tmp_path: Path) -> None:
@@ -353,12 +352,7 @@ def test_screenshot_pre_actions_and_skip_selectors_passed(tmp_path: Path) -> Non
     assert cap.call_args_list[0].kwargs["skip_selectors"] == PreActionSkipAdapter.screenshot_skip_selectors
 
 
-def test_screenshot_not_for_excluded_or_duplicates(tmp_path: Path) -> None:
-    # FakeAdapter: job-2 excluded -> only 2 captures, none for job-2
-    _, cap = _run_shots(tmp_path, ShotAdapter(), str(tmp_path / "shots"), return_value=True)
-    urls = [c.args[0] for c in cap.call_args_list]
-    assert "https://fake-site.example.com/job/2" not in urls
-
+def test_screenshot_not_for_duplicates(tmp_path: Path) -> None:
     class DupAdapter(ShotAdapter):
         def list_postings(self) -> Iterator[ListingStub]:
             yield ListingStub("a", "https://x/a", "Same Title")
@@ -380,10 +374,10 @@ def test_screenshot_min_height_default(tmp_path: Path) -> None:
     shots = str(tmp_path / "shots")
     counters, cap = _run_shots(tmp_path, ShotAdapter(), shots, return_value=None)
     assert cap.call_args_list[0].kwargs["min_height"] == 100
-    assert counters["screenshots_skipped"] == 2
+    assert counters["screenshots_skipped"] == 3
     md = (tmp_path / "jobs" / f"{_STEM1}.md").read_text()
     assert "- Screenshot:" not in md
-    assert counters["written"] == 2
+    assert counters["written"] == 3
 
 
 def test_screenshot_min_height_custom(tmp_path: Path) -> None:
@@ -393,10 +387,10 @@ def test_screenshot_min_height_custom(tmp_path: Path) -> None:
     shots = str(tmp_path / "shots")
     counters, cap = _run_shots(tmp_path, CustomHeightAdapter(), shots, return_value=None)
     assert cap.call_args_list[0].kwargs["min_height"] == 150
-    assert counters["screenshots_skipped"] == 2
+    assert counters["screenshots_skipped"] == 3
     md = (tmp_path / "jobs" / f"{_STEM1}.md").read_text()
     assert "- Screenshot:" not in md
-    assert counters["written"] == 2
+    assert counters["written"] == 3
 
 
 class StaleAdapter(SiteAdapter):
@@ -587,7 +581,7 @@ def test_source_url_changed_rewrites_markdown(tmp_path: Path) -> None:
                     source_url=stub.detail_url,
                     title=stub.title,
                     client="Tech Startup",
-                    description="zzp niet toegestaan - this is excluded",
+                    description="zzp niet toegestaan - still stored",
                 )
             elif stub.listing_id == "job-3":
                 return JobPosting(
@@ -608,7 +602,7 @@ def test_source_url_changed_rewrites_markdown(tmp_path: Path) -> None:
             adapter, repo, str(jobs_dir), "2023-01-01T00:00:00"
         )
 
-    assert first_run["written"] == 2
+    assert first_run["written"] == 3
     md_path = jobs_dir / "fake-site-job-1-python-developer.md"
     assert md_path.exists()
     content_after_first = md_path.read_text()
@@ -844,8 +838,8 @@ def test_screenshot_gone_check_passed_to_capture_element(tmp_path: Path) -> None
         run_site(adapter, repo, str(tmp_path / "jobs"), "2023-01-01T00:00:00", screenshots_dir=shots)
 
     # Verify gone_check is passed with listing_id from posting
-    # ShotAdapter yields job-1 and job-3 (job-2 is excluded)
-    expected_listing_ids = {"job-1", "job-3"}
+    # ShotAdapter yields all three jobs
+    expected_listing_ids = {"job-1", "job-2", "job-3"}
     actual_listing_ids = {call.kwargs.get("gone_check").listing_id for call in cap.call_args_list}
     assert actual_listing_ids == expected_listing_ids
 
@@ -872,6 +866,6 @@ def test_screenshot_none_with_gone_check_counts_skipped(tmp_path: Path) -> None:
     ):
         counters = run_site(adapter, repo, str(tmp_path / "jobs"), "2023-01-01T00:00:00", screenshots_dir=shots)
 
-    assert counters["screenshots_skipped"] == 2
+    assert counters["screenshots_skipped"] == 3
     assert counters["screenshots_failed"] == 0
-    assert counters["written"] == 2
+    assert counters["written"] == 3

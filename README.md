@@ -47,9 +47,12 @@ uv run python -m job_scraper stale-sync
 
 **Known listings are not fetched again.** `scrape` fetches the detail page only
 for new listings and for stale ones that reappear; others just get their
-`last_seen_at` updated, and listings dropped by the exclusion filter are
-remembered and skipped. The `known` counter reports how many. The price: edits to
+`last_seen_at` updated. The `known` counter reports how many. The price: edits to
 a posting are not noticed. `scrape --refresh` fetches everything.
+
+**New postings per run.** A run fetches at most 300 postings per site that are
+not stored yet; the rest are counted as `deferred` and picked up by later runs.
+Every posting is stored, whatever its contract type.
 
 **Too many requests.** A site that answers 429 is left alone for 15 minutes,
 or longer if it says so (`Retry-After`) or does it again within two days (up to a

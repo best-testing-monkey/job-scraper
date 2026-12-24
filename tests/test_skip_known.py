@@ -1,4 +1,4 @@
-"""Known and excluded listings are not fetched again."""
+"""Known listings are not fetched again, and new ones are capped per run."""
 
 from unittest.mock import patch
 
@@ -15,9 +15,8 @@ class Adapter(SiteAdapter):
     base_url = "https://fake-site.example.com"
     fetch_strategy = FetchStrategy.STATIC
 
-    def __init__(self, ids, excluded=()):
+    def __init__(self, ids):
         self.ids = ids
-        self.excluded = set(excluded)
 
     def list_postings(self):
         for i in self.ids:
@@ -29,7 +28,7 @@ class Adapter(SiteAdapter):
             listing_id=stub.listing_id,
             source_url=stub.detail_url,
             title=stub.title,
-            description="geen zzp" if stub.listing_id in self.excluded else "work",
+            description="work",
         )
 
 
@@ -78,14 +77,16 @@ def test_missing_markdown_is_fetched_again(scrape):
     assert list(scrape.jobs.glob("*.md"))
 
 
-def test_excluded_listing_is_fetched_once(scrape):
-    scrape(Adapter(["a"], excluded=["a"]))
-    counters, fetched = scrape(Adapter(["a"], excluded=["a"]))
-    assert fetched == [] and counters["excluded"] == 1
+def test_new_listings_are_capped_per_run(scrape, monkeypatch):
+    monkeypatch.setattr("job_scraper.pipeline.MAX_NEW_PER_RUN", 2)
+    counters, fetched = scrape(Adapter(["a", "b", "c", "d", "e"]))
+    assert fetched == ["a", "b"] and counters["deferred"] == 3
+    counters, fetched = scrape(Adapter(["a", "b", "c", "d", "e"]))
+    assert fetched == ["c", "d"]
+    assert (counters["known"], counters["deferred"], counters["stale_marked"]) == (2, 1, 0)
 
 
-def test_refresh_forgets_an_exclusion_that_no_longer_applies(scrape):
-    scrape(Adapter(["a"], excluded=["a"]))
-    scrape(Adapter(["a"]), refresh=True)
-    assert scrape.repo.excluded_listings("fake-site") == set()
-    assert scrape(Adapter(["a"]))[1] == []
+def test_cap_does_not_limit_stored_listings(scrape, monkeypatch):
+    scrape(Adapter(["a", "b"]))
+    monkeypatch.setattr("job_scraper.pipeline.MAX_NEW_PER_RUN", 1)
+    assert scrape(Adapter(["a", "b"]), refresh=True)[1] == ["a", "b"]

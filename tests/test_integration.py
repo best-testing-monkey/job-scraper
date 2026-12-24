@@ -94,19 +94,6 @@ class FixtureAwareSynprofsAdapter(SynprofsAdapter):
             if stub.listing_id == "6930":  # We have detail_6930.html
                 yield stub
 
-    def parse_detail(self, stub: ListingStub, page: Any) -> JobPosting:
-        posting = super().parse_detail(stub, page)
-        # The fixture's description carries a "not suitable for zzp" boilerplate
-        # disclaimer that matches an EXCLUSION_KEYWORDS entry; strip it so the
-        # fixture exercises the same happy path as the other sites' fixtures.
-        description = re.sub(
-            r"Deze functie is niet geschikt voor zzp.*?geen eigenaar van zijn\.",
-            "",
-            posting.description,
-        )
-        posting.description = re.sub(r"\s+", " ", description).strip()
-        return posting
-
 
 class FixtureAwareStoneInterimAdapter(StoneInterimAdapter):
     """Wrapper adapter that filters list_postings down to fixture-backed listings."""

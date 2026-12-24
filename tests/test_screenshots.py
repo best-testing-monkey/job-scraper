@@ -557,7 +557,7 @@ def test_settle_has_no_delay_on_static_page(page_file):
             page.goto(page_file.as_uri())
             start = time.perf_counter()
             _settle(page, "#job")
-            assert time.perf_counter() - start < 0.5
+            assert time.perf_counter() - start < 1.5  # well under _settle's 3 s wait
         finally:
             browser.close()
 

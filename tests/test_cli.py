@@ -36,7 +36,7 @@ def test_rebuild_single_site(temp_db, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["job_scraper", "rebuild", "--site", "pro_act", "--db", db_path])
 
     with patch("job_scraper.cli.rebuild_site") as mock_rebuild:
-        mock_rebuild.return_value = {"rebuilt": 5, "skipped_no_db": 1, "skipped_duplicate": 0, "excluded": 0, "errors": 0}
+        mock_rebuild.return_value = {"rebuilt": 5, "skipped_no_db": 1, "skipped_duplicate": 0, "errors": 0}
 
         main()
 
@@ -66,7 +66,7 @@ def test_rebuild_site_all_skips_not_rebuildable(temp_db, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["job_scraper", "rebuild", "--site", "all", "--db", db_path])
 
     with patch("job_scraper.cli.rebuild_site") as mock_rebuild:
-        mock_rebuild.return_value = {"rebuilt": 0, "skipped_no_db": 0, "skipped_duplicate": 0, "excluded": 0, "errors": 0}
+        mock_rebuild.return_value = {"rebuilt": 0, "skipped_no_db": 0, "skipped_duplicate": 0, "errors": 0}
 
         main()
 
@@ -141,7 +141,7 @@ def test_rebuild_with_custom_paths(temp_db, monkeypatch, capsys):
     ])
 
     with patch("job_scraper.cli.rebuild_site") as mock_rebuild:
-        mock_rebuild.return_value = {"rebuilt": 0, "skipped_no_db": 0, "skipped_duplicate": 0, "excluded": 0, "errors": 0}
+        mock_rebuild.return_value = {"rebuilt": 0, "skipped_no_db": 0, "skipped_duplicate": 0, "errors": 0}
 
         main()
 
@@ -162,7 +162,7 @@ def test_rebuild_multiple_sites(temp_db, monkeypatch, capsys):
     ])
 
     with patch("job_scraper.cli.rebuild_site") as mock_rebuild:
-        mock_rebuild.return_value = {"rebuilt": 0, "skipped_no_db": 0, "skipped_duplicate": 0, "excluded": 0, "errors": 0}
+        mock_rebuild.return_value = {"rebuilt": 0, "skipped_no_db": 0, "skipped_duplicate": 0, "errors": 0}
 
         main()
 

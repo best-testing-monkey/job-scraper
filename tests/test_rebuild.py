@@ -60,7 +60,7 @@ def test_rebuild_site_unknown_site_id(tmp_db: JobRepository, tmp_dirs: tuple) ->
 def test_rebuild_site_no_raw_dir(tmp_db: JobRepository, tmp_dirs: tuple) -> None:
     jobs_dir, raw_dir, _ = tmp_dirs
     result = rebuild_site("pro_act", tmp_db, jobs_dir, raw_dir)
-    assert result == {"rebuilt": 0, "skipped_no_db": 0, "skipped_duplicate": 0, "excluded": 0, "errors": 0}
+    assert result == {"rebuilt": 0, "skipped_no_db": 0, "skipped_duplicate": 0, "errors": 0}
 
 
 def test_rebuild_site_skipped_no_db(tmp_db: JobRepository, tmp_dirs: tuple, detail_html: bytes) -> None:
@@ -75,7 +75,6 @@ def test_rebuild_site_skipped_no_db(tmp_db: JobRepository, tmp_dirs: tuple, deta
 
     assert result["skipped_no_db"] == 1
     assert result["rebuilt"] == 0
-    assert result["excluded"] == 0
     assert result["errors"] == 0
 
 
@@ -110,7 +109,6 @@ def test_rebuild_site_basic_rebuild(tmp_path: Path, detail_html: bytes) -> None:
 
     assert result["rebuilt"] == 1
     assert result["skipped_no_db"] == 0
-    assert result["excluded"] == 0
     assert result["errors"] == 0
 
     updated_markdown_content = old_markdown_file.read_text()
@@ -175,49 +173,6 @@ def test_rebuild_site_skipped_duplicate(tmp_path: Path, detail_html: bytes) -> N
     assert "OLD" in old_content
 
 
-def test_rebuild_site_excluded(tmp_path: Path, detail_html: bytes, monkeypatch) -> None:
-    jobs_dir = str(tmp_path / "jobs")
-    raw_dir = str(tmp_path / "raw")
-    db_path = str(tmp_path / "test.db")
-
-    repo = JobRepository(db_path)
-
-    initial_posting = JobPosting(
-        site_id="pro_act",
-        listing_id="8887",
-        source_url="https://pro-act.nl/vacatures/agile-coach-8887/",
-        title="Agile Coach",
-        description="ORIGINAL",
-    )
-
-    old_markdown_file = Path(jobs_dir) / filename_for(initial_posting)
-    old_markdown_file.parent.mkdir(parents=True, exist_ok=True)
-    old_markdown_file.write_text("# Agile Coach\n\n## Description\n\nOLD")
-
-    seen_at = "2026-09-15T10:00:00Z"
-    repo.upsert(initial_posting, seen_at=seen_at)
-
-    Path(raw_dir).mkdir(parents=True, exist_ok=True)
-    site_raw_dir = Path(raw_dir) / "pro_act"
-    site_raw_dir.mkdir(parents=True, exist_ok=True)
-    (site_raw_dir / "pro_act-8887-agile-coach.html").write_bytes(detail_html)
-
-    def mock_parse_detail(self, stub, page):
-        return JobPosting(
-            site_id="pro_act",
-            listing_id=stub.listing_id,
-            source_url=stub.detail_url,
-            title=stub.title,
-            description="zzp niet toegestaan - excluded",
-        )
-
-    import job_scraper.sites.pro_act
-    monkeypatch.setattr(job_scraper.sites.pro_act.ProActAdapter, "parse_detail", mock_parse_detail)
-
-    result = rebuild_site("pro_act", repo, jobs_dir, raw_dir)
-
-    assert result["excluded"] == 1
-    assert result["rebuilt"] == 0
 
 
 def test_rebuild_site_parse_error(tmp_path: Path, monkeypatch) -> None:
@@ -263,7 +218,7 @@ def test_rebuild_site_returns_correct_keys(tmp_db: JobRepository, tmp_dirs: tupl
     jobs_dir, raw_dir, _ = tmp_dirs
     result = rebuild_site("pro_act", tmp_db, jobs_dir, raw_dir)
 
-    assert set(result.keys()) == {"rebuilt", "skipped_no_db", "skipped_duplicate", "excluded", "errors"}
+    assert set(result.keys()) == {"rebuilt", "skipped_no_db", "skipped_duplicate", "errors"}
     assert all(isinstance(v, int) for v in result.values())
 
 

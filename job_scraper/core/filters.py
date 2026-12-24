@@ -3,22 +3,6 @@ from job_scraper.core.db import JobRepository
 from job_scraper.core.models import JobPosting
 
 
-EXCLUSION_KEYWORDS = (
-    "geen zzp",
-    "zzp niet toegestaan",
-    "enkel detachering",
-    "in loondienst",
-)
-
-
-def is_excluded(posting: JobPosting) -> bool:
-    """Case-insensitive substring match of any EXCLUSION_KEYWORDS entry
-    against posting.description. Returns True if the posting should be
-    dropped (not stored, not exported)."""
-    description_lower = posting.description.lower()
-    return any(keyword in description_lower for keyword in EXCLUSION_KEYWORDS)
-
-
 def apply_dedup(posting: JobPosting, repo: JobRepository) -> tuple[JobPosting, int | None]:
     """Normalizes posting.title/client/location (lowercase, strip, collapse
     whitespace) and calls repo.find_duplicate(...) with the normalized

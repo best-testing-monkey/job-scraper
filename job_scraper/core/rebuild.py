@@ -3,7 +3,6 @@ from pathlib import Path
 
 import jobstore
 from job_scraper.core.db import JobRepository
-from job_scraper.core.filters import is_excluded
 from job_scraper.core.markdown_export import slugify
 from job_scraper.core.models import ListingStub
 import job_scraper.core.markdown_export as markdown_export
@@ -34,7 +33,7 @@ def rebuild_site(site_id: str, repo: JobRepository, jobs_dir: str, raw_dir: str)
     """Re-run each adapter's parse_detail over raw pages saved in raw_dir/site_id/
     and rewrite matching markdown files and DB rows.
 
-    Returns dict with keys: rebuilt, skipped_no_db, skipped_duplicate, excluded, errors
+    Returns dict with keys: rebuilt, skipped_no_db, skipped_duplicate, errors
     (all ints).
     """
     if site_id in NOT_REBUILDABLE:
@@ -47,7 +46,6 @@ def rebuild_site(site_id: str, repo: JobRepository, jobs_dir: str, raw_dir: str)
         "rebuilt": 0,
         "skipped_no_db": 0,
         "skipped_duplicate": 0,
-        "excluded": 0,
         "errors": 0,
     }
 
@@ -95,10 +93,6 @@ def rebuild_site(site_id: str, repo: JobRepository, jobs_dir: str, raw_dir: str)
         except Exception as e:
             print(f"Error parsing {raw_file.name}: {e}", file=sys.stderr)
             counters["errors"] += 1
-            continue
-
-        if is_excluded(posting):
-            counters["excluded"] += 1
             continue
 
         if duplicate_of is not None:

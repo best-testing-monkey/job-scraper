@@ -99,7 +99,7 @@ scraper/
       models.py          # JobPosting, ListingStub
       db.py              # sqlite3 schema + JobRepository
       markdown_export.py # JobPosting -> resume-matcher-compatible .md
-      filters.py         # exclusion keywords + cross-site dedup
+      filters.py         # cross-site dedup
       robots.py          # per-domain robots.txt pre-check
     sites/
       base.py            # SiteAdapter ABC + FetchStrategy enum
@@ -201,12 +201,10 @@ rather than dropping the new one — provenance (which bureaus carry this
 request) stays queryable, but only the canonical row gets exported to
 markdown.
 
-### Exclusion filtering (`core/filters.py`)
+### No content filtering
 
-Per `scrape-targets.md` section 4, drop (don't store) any posting whose text
-contains: `"geen zzp"`, `"zzp niet toegestaan"`, `"enkel detachering"`,
-`"in loondienst"` (case-insensitive). This runs after parsing, before dedup
-and storage.
+The scraper stores every posting, whatever its field or contract type.
+Requirements are applied by whatever reads the postings.
 
 ### Site adapter contract (`sites/base.py`)
 
@@ -297,8 +295,6 @@ for site in selected_sites:
     for stub in site.list_postings():
         page = fetch(site.fetch_strategy, stub.detail_url)
         posting = site.parse_detail(stub, page)
-        if is_excluded(posting):
-            continue
         posting = apply_dedup(posting, repo)
         changed = repo.upsert(posting, seen_at=run_started_at)
         if changed and posting.duplicate_of is None:
@@ -308,8 +304,7 @@ for site in selected_sites:
 
 **Known listings** (2026-12): the detail page is fetched only for new listings
 and for stale ones that reappear. Other known listings only get `last_seen_at`
-updated, and listings dropped by the exclusion filter are remembered and
-skipped. The `known` counter reports how many; `scrape --refresh` fetches
+updated. The `known` counter reports how many; `scrape --refresh` fetches
 everything. So edits to a posting are not noticed. `scrape` first prints `sites: [...]`, which `job-hunter` uses
 to show the progress of a fetch.
 

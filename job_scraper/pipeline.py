@@ -7,7 +7,7 @@ from jobstore.files import staged
 
 from job_scraper.core import throttle
 from job_scraper.core.db import JobRepository
-from job_scraper.core.filters import apply_dedup, is_excluded
+from job_scraper.core.filters import apply_dedup
 from job_scraper.core.markdown_export import (
     expired_line,
     filename_for,
@@ -32,6 +32,9 @@ from job_scraper.sites.base import (
 from job_scraper.sites.registry import SITE_REGISTRY
 
 
+# Listings not stored yet whose detail page one run fetches, per site. The rest
+# wait for a later run.
+MAX_NEW_PER_RUN = 300
 # An open posting's detail page is fetched again once this old.
 RECHECK_AFTER = timedelta(hours=24)
 # As long as the app still shows a delisted posting.
@@ -96,7 +99,9 @@ def _recheck(adapter, repo, jobs_dir, run_started_at, today, gone, counters) -> 
             failures = counters.setdefault("failures", {})
             failures[why] = failures.get(why, 0) + 1
 
-    fetched = counters["rechecked"] + counters["seen"] - counters["known"]
+    fetched = (
+        counters["rechecked"] + counters["seen"] - counters["known"] - counters.get("deferred", 0)
+    )
     if len(unsure) >= 10 and len(unsure) * 2 > fetched:
         print(
             f"Warning: {adapter.site_id}: {len(unsure)} of {fetched} pages are missing or "
@@ -126,18 +131,19 @@ def run_site(
     expired when their page is gone or says so (see _recheck).
     Unless refresh is True, a ListingStub that is already known gets no
     detail fetch: a non-stale stored row (with its markdown file, if it is not
-    a duplicate) only has last_seen_at updated, and a remembered excluded
-    listing is skipped. Changes to such postings, and their removal while the
+    a duplicate) only has last_seen_at updated. Changes to such postings, and their removal while the
     site still lists them, are then not noticed.
+    At most MAX_NEW_PER_RUN listings without a stored row are fetched; the
+    others are counted as "deferred". Adapters yield newest first, so the
+    newest are stored first and later runs work through the rest.
     For each other ListingStub from adapter.list_postings(): fetch its detail
     page via fetch_page(adapter.fetch_strategy, stub.detail_url); if
     raw_dir is set, save the raw fetched bytes via raw_export.write(
     posting, page, raw_dir) unconditionally (before exclusion/dedup), so
     the raw page is captured regardless of downstream filtering — that
     filtering logic can change later and raw storage shouldn't have to be
-    re-scraped to catch up. Then call adapter.parse_detail(stub, page),
-    then: if is_excluded(posting): skip (don't store markdown).
-    Otherwise: posting, dup_id = apply_dedup(posting, repo); changed =
+    re-scraped to catch up. Then call adapter.parse_detail(stub, page) and
+    store every posting: posting, dup_id = apply_dedup(posting, repo); changed =
     repo.upsert(posting, seen_at=run_started_at); if dup_id is not None:
     repo.set_duplicate_of(posting.site_id, posting.listing_id, dup_id) —
     and do NOT export markdown for a duplicate, regardless of `changed`.
@@ -148,7 +154,7 @@ def run_site(
     stale posting gets a '- Stale since: <today>' markdown bullet, and an
     unchanged non-duplicate posting seen live loses any such bullet. `today`
     defaults to the local date (YYYY-MM-DD) and is injectable for tests.
-    Returns a dict of counters: {"seen": int, "excluded": int,
+    Returns a dict of counters: {"seen": int, "deferred": int,
     "duplicates": int, "written": int, "stale_marked": int,
     "newly_stale": int, "screenshots_taken": int, "screenshots_failed": int,
     "screenshots_skipped": int, ...}."""
@@ -159,7 +165,7 @@ def run_site(
     counters.update(
         {
             "seen": 0,
-            "excluded": 0,
+            "deferred": 0,
             "duplicates": 0,
             "written": 0,
             "stale_marked": 0,
@@ -178,7 +184,8 @@ def run_site(
     gone_ids: list[str] = []
     known_ids: list[str] = []
     gone_reasons: dict[str, str] = {}
-    excluded = repo.excluded_listings(adapter.site_id)
+    stored = {row[0] for row in repo.site_rows(adapter.site_id)}
+    new_fetches = 0
     known = {} if refresh else repo.known_listings(adapter.site_id)
     if known:
         exported = {p.name for p in jobstore.path(jobs_dir).glob("*.md")}
@@ -193,13 +200,15 @@ def run_site(
 
     for stub in adapter.list_postings():
         counters["seen"] += 1
-        if not refresh and stub.listing_id in excluded:
-            counters["excluded"] += 1
-            continue
         if stub.listing_id in known:
             known_ids.append(stub.listing_id)
             counters["known"] += 1
             continue
+        if stub.listing_id not in stored:
+            if new_fetches >= MAX_NEW_PER_RUN:
+                counters["deferred"] += 1
+                continue
+            new_fetches += 1
         try:
             page = fetch_page(
                 adapter.fetch_strategy,
@@ -224,13 +233,6 @@ def run_site(
 
         if raw_dir:
             write_raw(posting, page, raw_dir, ext=adapter.raw_format)
-
-        if is_excluded(posting):
-            repo.add_excluded(adapter.site_id, stub.listing_id, run_started_at)
-            counters["excluded"] += 1
-            continue
-        if stub.listing_id in excluded:
-            repo.remove_excluded(adapter.site_id, stub.listing_id)
 
         posting, dup_id = apply_dedup(posting, repo)
         changed = repo.upsert(posting, seen_at=run_started_at)
@@ -285,7 +287,7 @@ def run_site(
 
     repo.touch_seen(adapter.site_id, known_ids, run_started_at)
 
-    if len(gone_ids) >= 10 and len(gone_ids) * 2 > counters["seen"] - counters["known"]:
+    if len(gone_ids) >= 10 and len(gone_ids) * 2 > counters["seen"] - counters["known"] - counters["deferred"]:
         print(
             f"Warning: {adapter.site_id}: {len(gone_ids)} of {counters['seen']} postings "
             "look gone; treating as an outage/block, not marking them stale",
