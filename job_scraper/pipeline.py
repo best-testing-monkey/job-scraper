@@ -378,6 +378,11 @@ def _for_sites(site_ids, repo, ignore_robots, on_site_done, work) -> dict[str, d
             continue
 
         adapter_class = SITE_REGISTRY[site_id]
+        if adapter_class.disabled_reason:
+            print(f"Notice: {site_id} is disabled: {adapter_class.disabled_reason}", file=sys.stderr)
+            done(site_id, {"disabled": adapter_class.disabled_reason})
+            continue
+
         adapter = adapter_class()
         limit = throttle.SiteLimit(repo, site_id)
 

@@ -869,3 +869,17 @@ def test_screenshot_none_with_gone_check_counts_skipped(tmp_path: Path) -> None:
     assert counters["screenshots_skipped"] == 3
     assert counters["screenshots_failed"] == 0
     assert counters["written"] == 3
+
+
+def test_disabled_site_is_never_requested(tmp_path):
+    class Disabled(FakeAdapter):
+        disabled_reason = "refuses scrapers"
+
+        def __init__(self):
+            raise AssertionError("a disabled site must not be used")
+
+    repo = JobRepository(str(tmp_path / "jobs.db"))
+    with patch("job_scraper.pipeline.SITE_REGISTRY", {"fake-site": Disabled}):
+        results = run(["fake-site"], repo, str(tmp_path / "jobs"))
+
+    assert results == {"fake-site": {"disabled": "refuses scrapers"}}

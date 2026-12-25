@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import patch, MagicMock
 from job_scraper.cli import main, handle_rebuild, handle_screenshots
 from job_scraper.core.db import JobRepository
-from job_scraper.sites.registry import SITE_REGISTRY
+from job_scraper.sites.registry import SITE_REGISTRY, enabled_sites
 
 
 @pytest.fixture
@@ -71,7 +71,7 @@ def test_rebuild_site_all_skips_not_rebuildable(temp_db, monkeypatch, capsys):
         main()
 
         # Verify rebuild_site was called for all sites except NOT_REBUILDABLE ones
-        all_sites = sorted(SITE_REGISTRY.keys())
+        all_sites = enabled_sites()
         called_sites = [call[0][0] for call in mock_rebuild.call_args_list]
 
         # Check that working_nomads and tender_link are NOT in the called sites
@@ -447,7 +447,7 @@ def test_screenshots_site_all(monkeypatch, capsys):
             main()
 
             # Verify backfill_screenshots was called for all sites
-            all_sites = sorted(SITE_REGISTRY.keys())
+            all_sites = enabled_sites()
             called_sites = [call[0][0] for call in mock_backfill.call_args_list]
             assert len(called_sites) == len(all_sites)
             assert set(called_sites) == set(all_sites)

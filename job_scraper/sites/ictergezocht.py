@@ -10,6 +10,10 @@ from job_scraper.sites.base import SiteAdapter, FetchStrategy, fetch_page
 
 class IctergezochtAdapter(SiteAdapter):
     site_id: str = "ictergezocht"
+    # Disabled 2026-12-25: the site does not want to be scraped. All 50 posting
+    # checks got HTTP 403 (and detail pages sit behind a Cloudflare challenge).
+    # Do not work around the block; re-enable only if the site allows it.
+    disabled_reason = "the site refuses scrapers (HTTP 403)"
     base_url: str = "https://www.ictergezocht.nl"
     fetch_strategy: FetchStrategy = FetchStrategy.STEALTH
     screenshot_selector = "div.vacancy-full-text-dom"

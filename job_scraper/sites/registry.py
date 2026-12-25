@@ -56,3 +56,8 @@ SITE_REGISTRY: dict[str, type[SiteAdapter]] = {
     itaq.ItaqAdapter.site_id: itaq.ItaqAdapter,
     testdevjobs.TestDevJobsAdapter.site_id: testdevjobs.TestDevJobsAdapter,
 }
+
+
+def enabled_sites() -> list[str]:
+    """The sites "all" stands for: those not disabled by their adapter."""
+    return sorted(s for s, a in SITE_REGISTRY.items() if not a.disabled_reason)

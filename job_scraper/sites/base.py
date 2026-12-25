@@ -96,6 +96,9 @@ class SiteAdapter(ABC):
     site_id: ClassVar[str]
     base_url: ClassVar[str]
     fetch_strategy: ClassVar[FetchStrategy] = FetchStrategy.STATIC
+    disabled_reason: ClassVar[str | None] = None
+    """Set to stop requesting this site at all: "all" leaves it out, and naming it
+    does nothing. Stored postings stay as they are."""
     raw_format: ClassVar[str] = "html"
     """File extension for the raw saved detail page (see raw_export.write).
     Override to "json" for adapters whose detail fetch returns a JSON API

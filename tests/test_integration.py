@@ -264,6 +264,7 @@ class FixtureAwarePlanetInterimAdapter(PlanetInterimAdapter):
 
 class FixtureAwareIctergezochtAdapter(IctergezochtAdapter):
     """Wrapper adapter that filters list_postings down to fixture-backed listings."""
+    disabled_reason = None  # offline fixtures, the site is not requested
 
     def list_postings(self) -> Iterator[ListingStub]:
         for stub in super().list_postings():

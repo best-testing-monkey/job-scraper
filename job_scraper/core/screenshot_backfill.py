@@ -59,6 +59,8 @@ scraper marked stale are skipped (``skipped_stale``).
     if site_id not in SITE_REGISTRY:
         raise ValueError(f"Unknown site_id: {site_id}")
     adapter = SITE_REGISTRY[site_id]
+    if getattr(adapter, "disabled_reason", None):
+        raise ValueError(f"{site_id} is disabled: {adapter.disabled_reason}")
     selector = adapter.screenshot_selector
     stealth = adapter.fetch_strategy == FetchStrategy.STEALTH
 

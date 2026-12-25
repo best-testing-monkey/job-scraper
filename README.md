@@ -118,7 +118,8 @@ are only caught by a missing page or a redirect.
   membership/login; not scraped
 - `ictergezocht` — ICTergezocht (ictergezocht.nl/ict-vacatures) —
   pagination is non-functional (all pages return page-1 content); page 1
-  only
+  only. **Disabled:** the site refuses scrapers (HTTP 403), so it is not
+  requested at all
 - `wearedevelopers` — WeAreDevelopers (wearedevelopers.com/jobs, QA filter)
   — page 1 only; pagination is a Hotwire/Turbo "Load more" mechanism not
   yet supported

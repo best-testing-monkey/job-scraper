@@ -14,7 +14,7 @@ from job_scraper.core.screenshot_prune import prune_small_screenshots
 from job_scraper.core.screenshots import browser_available
 from job_scraper.core.stale_sync import sync_stale_markers
 from job_scraper.pipeline import check, run
-from job_scraper.sites.registry import SITE_REGISTRY
+from job_scraper.sites.registry import SITE_REGISTRY, enabled_sites
 
 
 def main() -> None:
@@ -274,7 +274,7 @@ def handle_scrape(args: argparse.Namespace) -> None:
 
     site_ids: list[str] = []
     if args.sites == ["all"]:
-        site_ids = sorted(SITE_REGISTRY.keys())
+        site_ids = enabled_sites()
     else:
         site_ids = args.sites
 
@@ -311,7 +311,7 @@ def handle_scrape(args: argparse.Namespace) -> None:
 def handle_check(args: argparse.Namespace) -> None:
     site_ids = args.sites
     if not site_ids or site_ids == ["all"]:
-        site_ids = sorted(SITE_REGISTRY.keys())
+        site_ids = enabled_sites()
 
     def on_site_done(site_id: str, counters: dict) -> None:
         print(f"{site_id}: {json.dumps(counters)}", flush=True)
@@ -394,7 +394,7 @@ def handle_screenshots(args: argparse.Namespace) -> None:
 
     site_ids: list[str] = []
     if args.sites == ["all"]:
-        site_ids = sorted(SITE_REGISTRY.keys())
+        site_ids = enabled_sites()
     else:
         site_ids = args.sites
 
