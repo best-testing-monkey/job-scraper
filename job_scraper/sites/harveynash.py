@@ -74,14 +74,14 @@ class HarveyNashAdapter(SiteAdapter):
         title = page_data.get("title", stub.title)
         location = page_data.get("location")
         posted_date = page_data.get("published_at")
-        description_html = page_data.get("description", "")
+        description_html = page_data.get("description") or ""
 
         # Extract workplace indicator from description
         workplace_signal = self._extract_workplace_signal(description_html)
         workplace = classify_workplace(location, workplace_signal)
 
         # Extract fields from categories
-        categories_list = page_data.get("categories", [])
+        categories_list = page_data.get("categories") or []  # can be null
         categories_dict = {cat["name"]: cat["values"] for cat in categories_list}
 
         client = None

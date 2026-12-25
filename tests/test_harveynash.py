@@ -183,3 +183,18 @@ def test_is_unrelated_redirect_same_id_different_slug_not_gone() -> None:
     assert not is_unrelated_redirect(
         requested, final, listing_id="299060", listing_paths=adapter.listing_paths
     )
+
+
+def test_parse_detail_accepts_null_categories_and_description():
+    page = (
+        '<script id="__NEXT_DATA__" type="application/json">'
+        '{"props": {"pageProps": {"page": {"title": "Vitaal Coach", '
+        '"categories": null, "description": null}}}}</script>'
+    )
+    stub = ListingStub(listing_id="300269", title="x",
+                       detail_url="https://www.harveynash.nl/vacatures/300269-Vitaal-Coach-")
+
+    posting = HarveyNashAdapter().parse_detail(stub, page)
+
+    assert posting.title == "Vitaal Coach"
+    assert posting.client is None
