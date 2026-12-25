@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import Any, Iterator
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 import contextlib
 import tempfile
 import re
@@ -371,6 +371,8 @@ def fixture_fetch_page():
             return load_fixture_bytes("ictergezocht", "listing.html")
         if url == WearedevelopersAdapter.LISTING_URL:
             return load_fixture_bytes("wearedevelopers", "listing.html")
+        if url == StoneInterimAdapter.LISTING_URL:
+            return load_fixture_bytes("stone_interim", "vacancies_sitemap.xml")
         if url == WorkingNomadsAdapter.LISTING_URL:
             return load_fixture_bytes("working_nomads", "listing.json")
         if url == FreelancermapAdapter.LISTING_URL:
@@ -383,7 +385,7 @@ def fixture_fetch_page():
             return load_fixture("flexvalue", "detail_1065407.html")
         elif "synprofs.nl" in url and "6930" in url:
             return load_fixture_bytes("synprofs", "detail_6930.html")
-        elif "stone-interim.nl" in url and "4893" in url:
+        elif "stone-interimvast.nl" in url and "4893" in url:
             return load_fixture_bytes("stone_interim", "detail_4893_api_GetVacancy.json")
         elif "harveynash.nl" in url and "299204" in url:
             return load_fixture_bytes("harveynash", "detail_299204.html")
@@ -452,6 +454,7 @@ _ALL_SITE_MODULES = (
     "hero",
     "flexvalue",
     "synprofs",
+    "stone_interim",
     "tender_link",
     "harveynash",
     "headfirst",
@@ -480,7 +483,6 @@ def _patch_all_sites(
     stack: contextlib.ExitStack,
     fake_registry: dict[str, Any],
     fixture_fetch_page: Any,
-    stone_interim_response: MagicMock,
 ) -> None:
     """Enter every fixture-fetch patch needed for a full-registry run into
     the given ExitStack. A single `with a, b, c, ...:` statement can't hold
@@ -493,9 +495,6 @@ def _patch_all_sites(
         stack.enter_context(
             patch(f"job_scraper.sites.{module}.fetch_page", side_effect=fixture_fetch_page)
         )
-    stack.enter_context(
-        patch("job_scraper.sites.stone_interim.Fetcher.post", return_value=stone_interim_response)
-    )
 
 
 def test_integration_end_to_end(tmp_path: Path, fixture_fetch_page: Any) -> None:
@@ -535,13 +534,8 @@ def test_integration_end_to_end(tmp_path: Path, fixture_fetch_page: Any) -> None
         "arbeitnow": FixtureAwareArbeitnowAdapter,
     }
 
-    stone_interim_response = MagicMock()
-    stone_interim_response.body = load_fixture_bytes(
-        "stone_interim", "listing_api_GetOverviewItems.json"
-    )
-
     with contextlib.ExitStack() as stack:
-        _patch_all_sites(stack, fake_registry, fixture_fetch_page, stone_interim_response)
+        _patch_all_sites(stack, fake_registry, fixture_fetch_page)
         # robots_allowed is mocked to always return True above: this test cares
         # about adapter/pipeline behavior against fixtures, not live robots.txt
         # fetch results for 20 real domains — it must never make a real request.
@@ -568,7 +562,7 @@ def test_integration_end_to_end(tmp_path: Path, fixture_fetch_page: Any) -> None
 
     # Second run: run again with same fixtures, verify idempotence
     with contextlib.ExitStack() as stack:
-        _patch_all_sites(stack, fake_registry, fixture_fetch_page, stone_interim_response)
+        _patch_all_sites(stack, fake_registry, fixture_fetch_page)
         results_second = run(ALL_SITE_IDS, repo, str(jobs_dir), ignore_robots=True)
 
     # On the second run, nothing should change (idempotence)

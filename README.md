@@ -96,7 +96,7 @@ are only caught by a missing page or a redirect.
 - `hero` — Hero Interim (hero.eu/interim-opdrachten)
 - `flexvalue` — FlexValue (aanvragen.flexvalue.nl/careers); job URLs point at the public careers-portal ad page; the apply form lives under `/apply`
 - `synprofs` — Synprofs (synprofs.nl, via its vacancy sitemap)
-- `stone_interim` — Stone Interim (stone-interim.nl, via its JSON API)
+- `stone_interim` — Stone Interim (stone-interimvast.nl, via its sitemap and JSON API)
 - `tender_link` — Tender-Link (tender-link.nl, via its JSON API)
 - `harveynash` — Harvey Nash (harveynash.nl, via its sitemap)
 - `headfirst` — HeadFirst (headfirst.nl) — see its own ticket for scope
@@ -148,7 +148,7 @@ If a browser is missing, run `uv run playwright install chromium` (warning: `~/.
 
 Stealth-strategy sites are captured inside the scraper's own StealthyFetcher browser (same configuration as `fetch_page`), via its `page_action`. The scraper does not try to solve or bypass challenges beyond what its own fetch does: a challenge, CAPTCHA or login wall is reported as skipped/failed.
 
-ictergezocht: detail pages are behind a Cloudflare challenge (probe: HTTP 403, `cf-mitigated: challenge`, title "Just a moment..."); no screenshots are taken (skipped, not counted as failures). The scraper never bypasses bot walls.
+ictergezocht: disabled (see the site list), so no screenshots are taken. The scraper never bypasses bot walls.
 
 ## robots.txt
 

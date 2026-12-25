@@ -43,7 +43,7 @@ Snapshot finding: none of the 65 listings I could read in full (Hero 36, Pro-Act
 | Malt, Jellow | Profile-based marketplaces | Profile required | Qonto names Freelance.nl, Jellow and Malt as the three big generic NL platforms. Malt draws international clients. No public assignment feed that I know of. Unverified. |
 | Planet Interim | Interim professionals platform | Membership from about EUR 30, then free basic (per zzp-nederland.nl) | Manager-heavy. Weak fit for test automation. |
 | Fring (Ede) | NL freelance platform for digital, data and security | ? | Founded 2019 (CB Insights). Thin evidence. |
-| ICTerGezocht.nl | Dutch IT job board | ? | Listed by Manatal as a specialist IT board. Unclear if it carries freelance work. |
+| ICTerGezocht.nl | Dutch IT job board | ? | **Disabled 2026-12-25:** the site refuses scrapers (HTTP 403). The adapter is kept but the site is not requested. |
 | IamExpat Jobs | English-language NL job board | Public | Some freelance IT roles seen (SAP O2C, Utrecht). |
 
 ### B. EU / remote boards

@@ -3,63 +3,44 @@ import re
 import urllib.parse
 from typing import Any, ClassVar, Iterator
 
-from scrapling.fetchers import Fetcher
+from bs4 import BeautifulSoup
 
-from job_scraper.core import throttle
 from job_scraper.core.html_markdown import html_to_markdown
 from job_scraper.core.models import JobPosting, ListingStub
 from job_scraper.core.workplace import classify_workplace
-from job_scraper.sites.base import SiteAdapter, FetchStrategy
+from job_scraper.sites.base import SiteAdapter, FetchStrategy, fetch_page
 
 
 class StoneInterimAdapter(SiteAdapter):
     site_id = "stone_interim"
-    base_url = "https://www.stone-interim.nl"
+    base_url = "https://www.stone-interimvast.nl"  # was stone-interim.nl
     # Client-rendered: div.vacancy__text exists first with only a loading spinner, so require
     # the rendered text blocks (:has) or capture_element would shoot the spinner.
     screenshot_selector = "div.vacancy__text:has(section.block--text)"
     screenshot_hide_selectors = ("section.cookiebar",)
     fetch_strategy = FetchStrategy.STATIC
     raw_format: ClassVar[str] = "json"
-    LISTING_API_URL = "https://www.stone-interim.nl/api/v1/WordPress/GetOverviewItems/"
+    LISTING_URL = "https://www.stone-interimvast.nl/vacancies-sitemap.xml"
 
     def __init__(self) -> None:
         self._link_cache: dict[str, str] = {}
 
     def list_postings(self) -> Iterator[ListingStub]:
-        response = throttle.request(lambda: Fetcher.post(
-            self.LISTING_API_URL,
-            json={
-                "pageKind": "job-overview",
-                "file_name": "job-overview",
-                "lang": "",
-                "taxonomies_to_filter": [],
-                "searchQuery": "",
-                "start_index": 0,
-                "page_size": 50,
-            },
-        ))
-        data = json.loads(response.body)
-
-        for item in data.get("Items", []):
-            title = item.get("Title", "")
-            link_url = item.get("LinkUrl", "")
-
-            if not title or not link_url:
-                continue
-
-            match = re.search(r"/id/(\d+)/", link_url)
+        # The sitemap, not the site's search API: that now needs a page token.
+        page = fetch_page(self.fetch_strategy, self.LISTING_URL)
+        for loc in BeautifulSoup(page, "xml").find_all("loc"):
+            url = loc.get_text(strip=True)
+            match = re.search(r"/opdrachten/id/(\d+)/([^/]+)", url)
             if not match:
                 continue
 
-            listing_id = match.group(1)
-            self._link_cache[listing_id] = urllib.parse.urljoin(self.base_url + "/", link_url)
-            detail_url = f"https://www.stone-interim.nl/api/v1/WordPress/GetVacancy/{listing_id}"
+            listing_id, slug = match.groups()
+            self._link_cache[listing_id] = url.replace(" ", "%20")  # "/Vaste baan/"
 
             yield ListingStub(
                 listing_id=listing_id,
-                detail_url=detail_url,
-                title=title,
+                detail_url=f"{self.base_url}/api/v1/WordPress/GetVacancy/{listing_id}",
+                title=urllib.parse.unquote_plus(slug).strip(),
             )
 
     def parse_detail(self, stub: ListingStub, page: Any) -> JobPosting:

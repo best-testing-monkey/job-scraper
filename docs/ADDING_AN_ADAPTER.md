@@ -52,7 +52,7 @@ Examples: `pro_act.py` (static HTML), `sevenstars.py` (stealth, pagination),
 ### Fetching
 
 - Fetch only through `fetch_page`, so rate limiting applies. If you need POST,
-  wrap the call in `throttle.request` as `stone_interim.py` does.
+  wrap the call in `throttle.request`.
 - Do not catch `BaseException`: `RateLimited` must reach the pipeline.
 - Do not add retries or sleeps.
 
@@ -122,6 +122,8 @@ Try a removed or expired posting to find the values for the first four.
 
 - Import it and add it to `SITE_REGISTRY` in `job_scraper/sites/registry.py`.
 - README: add it under "Currently supported sites", with its limits.
+- A site that starts refusing scrapers is not removed: set `disabled_reason` on
+  its adapter, with a comment saying why. Do not work around the block.
 
 ## 5. Test
 

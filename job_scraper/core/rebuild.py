@@ -14,7 +14,7 @@ NOT_REBUILDABLE: dict[str, str] = {
     "arbeitnow": "parse_detail reads the API record cached by list_postings (not saved)",
     "working_nomads": "Parse detail reads cache from list_postings (not saved)",
     "tender_link": "Parse detail reads cache from list_postings (not saved)",
-    "stone_interim": "parse_detail needs the human LinkUrl from the listing API response, which is not saved in raw/ — re-scrape instead",
+    "stone_interim": "parse_detail needs the human LinkUrl from the listing sitemap, which is not saved in raw/ — re-scrape instead",
 }
 
 

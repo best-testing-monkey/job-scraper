@@ -218,6 +218,7 @@ class SiteAdapter(ABC):
     site_id: ClassVar[str]
     base_url: ClassVar[str]
     fetch_strategy: ClassVar[FetchStrategy] = FetchStrategy.STATIC
+    disabled_reason: ClassVar[str | None] = None
 
     @abstractmethod
     def list_postings(self) -> Iterator[ListingStub]:
@@ -233,6 +234,13 @@ returns (a parseable response object with `.css()`/`.xpath()` etc.) — the
 pipeline is responsible for calling the right Scrapling fetcher based on
 `fetch_strategy` and handing the adapter only the parsed page, so adapters
 never deal with fetch mechanics directly, only HTML → `JobPosting` mapping.
+
+**Disabled sites** (2026-12): an adapter with `disabled_reason` is never
+requested: `--site all` leaves it out (`registry.enabled_sites()`), and naming it
+for a scrape, status check or screenshot run does nothing. Its stored postings
+stay as they are, so they are no longer checked for expiry. `rebuild` and
+screenshot pruning only touch stored files and still include it. Disabled now:
+`ictergezocht`, which answers HTTP 403.
 
 `sites/registry.py` is a plain explicit dict — no auto-discovery magic:
 
@@ -320,7 +328,7 @@ none of those is believed. `recheck_expiry = False` (HeadFirst) marks a
 `source_url` that is not the posting's own page.
 
 **Rate limits** (2026-12): every page request goes through `core/throttle.py`
-(also Stone Interim's POST; screenshot navigations are paced and watched). A 429
+(screenshot navigations are paced and watched). A 429
 raises `RateLimited`, a `BaseException` so no adapter swallows it, and ends that
 site's run before anything is marked stale. Pause and pace live in
 `site_limits`. `check` runs only the recheck, under the same limits.

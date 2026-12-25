@@ -17,35 +17,17 @@ def load_fixture_bytes(filename: str) -> bytes:
 def test_adapter_properties() -> None:
     adapter = StoneInterimAdapter()
     assert adapter.site_id == "stone_interim"
-    assert adapter.base_url == "https://www.stone-interim.nl"
+    assert adapter.base_url == "https://www.stone-interimvast.nl"
     assert adapter.fetch_strategy == FetchStrategy.STATIC
 
 
 def test_list_postings_yields_stubs() -> None:
-    listing_data = load_fixture_bytes("listing_api_GetOverviewItems.json")
-    adapter = StoneInterimAdapter()
+    stubs = _list_stubs(StoneInterimAdapter())
 
-    mock_response = MagicMock()
-    mock_response.body = listing_data
-
-    with patch("job_scraper.sites.stone_interim.Fetcher.post", return_value=mock_response):
-        stubs = list(adapter.list_postings())
-
-    assert len(stubs) >= 24
-
-
-def test_list_postings_includes_4893() -> None:
-    listing_data = load_fixture_bytes("listing_api_GetOverviewItems.json")
-    adapter = StoneInterimAdapter()
-
-    mock_response = MagicMock()
-    mock_response.body = listing_data
-
-    with patch("job_scraper.sites.stone_interim.Fetcher.post", return_value=mock_response):
-        stubs = list(adapter.list_postings())
-
-    listing_ids = [stub.listing_id for stub in stubs]
-    assert "4893" in listing_ids
+    assert len(stubs) == 24
+    by_id = {s.listing_id: s for s in stubs}
+    assert by_id["4893"].title == "Interim Supply Chain Manager"
+    assert by_id["4890"].title == "HR Specialist Compensation & Benefits"
 
 
 def test_parse_detail_4893() -> None:
@@ -102,9 +84,8 @@ def test_parse_detail_description_markdown() -> None:
 
 
 def _list_stubs(adapter: StoneInterimAdapter) -> list[ListingStub]:
-    mock_response = MagicMock()
-    mock_response.body = load_fixture_bytes("listing_api_GetOverviewItems.json")
-    with patch("job_scraper.sites.stone_interim.Fetcher.post", return_value=mock_response):
+    page = load_fixture_bytes("vacancies_sitemap.xml")
+    with patch("job_scraper.sites.stone_interim.fetch_page", return_value=page):
         return list(adapter.list_postings())
 
 
@@ -114,21 +95,13 @@ def test_list_postings_detail_url_stays_api() -> None:
     assert all("/api/v1/WordPress/GetVacancy/" in s.detail_url for s in stubs)
 
 
-def test_source_url_is_exact_link_url_for_all_items() -> None:
-    import json
-
+def test_source_url_is_the_sitemap_page_for_all_items() -> None:
     adapter = StoneInterimAdapter()
-    stubs = _list_stubs(adapter)
-    items = json.loads(load_fixture_bytes("listing_api_GetOverviewItems.json"))["Items"]
-    assert len(items) == 24 and len(stubs) == 24
     detail = load_fixture_bytes("detail_4893_api_GetVacancy.json")
-    by_id = {s.listing_id: s for s in stubs}
-    for item in items:
-        listing_id = item["LinkUrl"].split("/id/")[1].split("/")[0]
-        posting = adapter.parse_detail(by_id[listing_id], detail)
-        assert posting.source_url == adapter.base_url + item["LinkUrl"]
-        assert "/api/" not in posting.source_url
-        assert "GetVacancy" not in posting.source_url
+    for stub in _list_stubs(adapter):
+        source_url = adapter.parse_detail(stub, detail).source_url
+        assert f"/opdrachten/id/{stub.listing_id}/" in source_url
+        assert "/api/" not in source_url and " " not in source_url
 
 
 def test_parse_detail_4893_source_url_human() -> None:
