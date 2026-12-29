@@ -136,6 +136,17 @@ gets the full list back from a single API call. A future site with genuine
 multi-page listings would need pagination handling added to its own
 adapter.
 
+## Location, timezone and remote work
+
+Besides the site's own `Location` text, each posting gets `City`, `Country`
+(ISO code), `Timezone` (standard UTC offsets) and, where the site says so,
+`Workplace` (`Fully Remote`, `Hybrid` or `On-site`). A field that cannot be told
+is left out. A timezone named in the posting's location wins over the city's.
+The lookup is offline (`jobstore/jobstore/places.py`), with data from
+[GeoNames](https://www.geonames.org) (CC BY 4.0).
+
+Postings already stored keep their old file; `scrape --refresh` rewrites them.
+
 ## Screenshots (browser requirements)
 
 Playwright 1.63 expects Chromium revision 1243, whose executable is `/home/baz/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome`, and that file exists.

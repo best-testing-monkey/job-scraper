@@ -139,6 +139,10 @@ class JobPosting:
     level: str | None = None
     status: str | None = None
     location: str | None = None
+    workplace: str | None = None  # Fully Remote / Hybrid / On-site
+    city: str | None = None
+    country: str | None = None    # ISO-2
+    timezone: str | None = None   # e.g. "UTC+1", "UTC-2..UTC+4"
     hours: str | None = None
     rate: str | None = None
     duration: str | None = None
@@ -172,6 +176,8 @@ CREATE TABLE jobs (
     posted_date TEXT, experience TEXT, skills TEXT,
     description TEXT, scrape_note TEXT,
     extra_fields TEXT,            -- JSON blob
+    city TEXT, country TEXT, timezone TEXT,  -- derived, not in content_hash
+    workplace TEXT,
     content_hash TEXT NOT NULL,   -- sha256 of the fields that affect the .md output
     first_seen_at TEXT NOT NULL,
     last_seen_at TEXT NOT NULL,

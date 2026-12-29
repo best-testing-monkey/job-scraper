@@ -68,10 +68,12 @@ class SynprofsAdapter(SiteAdapter):
 
         # Extract location from jobLocation
         location = None
+        country = None
         workplace_signal = None
         if "jobLocation" in ld_json:
             address = ld_json["jobLocation"].get("address", {})
             full_location = address.get("addressLocality")
+            country = address.get("addressCountry")
             # Split location from workplace type (e.g., "Assen / hybride" → "Assen", "hybride")
             if full_location:
                 parts = [p.strip() for p in full_location.split("/")]
@@ -117,6 +119,7 @@ class SynprofsAdapter(SiteAdapter):
             title=title,
             client=client,
             location=location,
+            country=country if isinstance(country, str) else None,
             workplace=workplace,
             hours=hours,
             duration=duration,

@@ -4,6 +4,7 @@ from pathlib import Path
 import jobstore
 from job_scraper.core.db import JobRepository
 from job_scraper.core.markdown_export import file_slug
+from job_scraper.core.location import add_location
 from job_scraper.core.models import ListingStub
 import job_scraper.core.markdown_export as markdown_export
 from job_scraper.sites.registry import SITE_REGISTRY
@@ -91,7 +92,7 @@ def rebuild_site(site_id: str, repo: JobRepository, jobs_dir: str, raw_dir: str)
                 detail_url=source_url,
                 title=title,
             )
-            posting = adapter.parse_detail(stub, page_bytes)
+            posting = add_location(adapter.parse_detail(stub, page_bytes))
         except Exception as e:
             print(f"Error parsing {raw_file.name}: {e}", file=sys.stderr)
             counters["errors"] += 1

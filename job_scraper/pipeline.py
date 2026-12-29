@@ -6,6 +6,7 @@ import jobstore
 from jobstore.files import staged
 
 from job_scraper.core import throttle
+from job_scraper.core.location import add_location
 from job_scraper.core.db import JobRepository
 from job_scraper.core.filters import apply_dedup
 from job_scraper.core.markdown_export import (
@@ -224,7 +225,7 @@ def run_site(
                 file=sys.stderr,
             )
             continue
-        posting = adapter.parse_detail(stub, page)
+        posting = add_location(adapter.parse_detail(stub, page))
         notice = adapter.expiry_of(stub.listing_id)
         if notice:
             # Not stored if new; a stored one is marked expired below.

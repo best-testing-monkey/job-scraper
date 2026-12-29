@@ -46,7 +46,8 @@ class JobRepository:
         """)
         if "stale_since" not in self.conn.columns("jobs"):
             self.conn.execute("ALTER TABLE jobs ADD COLUMN stale_since TEXT")
-        for column in ("checked_at", "expired_at", "expired_reason"):
+        for column in ("checked_at", "expired_at", "expired_reason",
+                       "city", "country", "timezone", "workplace"):
             if column not in self.conn.columns("jobs"):
                 self.conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} TEXT")
         self.conn.execute("UPDATE jobs SET duplicate_of = NULL WHERE duplicate_of = id")
@@ -89,6 +90,12 @@ class JobRepository:
             (site_id,),
         )
         return {r[0]: (r[1], r[2] is not None) for r in cursor.fetchall()}
+
+    def _set_place(self, row_id: int, posting: JobPosting) -> None:
+        self.conn.execute(
+            "UPDATE jobs SET city = ?, country = ?, timezone = ?, workplace = ? WHERE id = ?",
+            (posting.city, posting.country, posting.timezone, posting.workplace, row_id),
+        )
 
     def upsert(self, posting: JobPosting, seen_at: str) -> bool:
         """Insert or update the row for (posting.site_id, posting.listing_id).
@@ -136,10 +143,12 @@ class JobRepository:
                     seen_at,
                 ),
             ).fetchone()[0]
+            self._set_place(new_id, posting)
             self._remember(new_id, posting)
             return True
 
         existing_id, existing_hash = row
+        self._set_place(existing_id, posting)
         if content_hash != existing_hash:
             self.conn.execute(
                 """

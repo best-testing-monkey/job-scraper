@@ -47,7 +47,8 @@ def render(
 ) -> str:
     """Returns the full markdown text: '# {title}' header, then one
     '- {Field}: {value}' bullet per populated field in this order: Source
-    (= source_url), Client, Category, Level, Status, Location, Workplace,
+    (= source_url), Client, Category, Level, Status, Location, City, Country,
+    Timezone, Workplace,
     Hours, Rate,
     Duration, Posted (= posted_date), Experience, Skills (comma-joined if
     non-empty). Skip any field that is None/empty (don't render a bullet
@@ -71,6 +72,9 @@ def render(
         ("Level", posting.level),
         ("Status", posting.status),
         ("Location", posting.location),
+        ("City", posting.city),
+        ("Country", posting.country),
+        ("Timezone", posting.timezone),
         ("Workplace", posting.workplace),
         ("Hours", posting.hours),
         ("Rate", posting.rate),

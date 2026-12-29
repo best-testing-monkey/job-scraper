@@ -11,7 +11,7 @@ _COLUMNS = (
     "status", "location", "hours", "rate", "duration", "posted_date", "experience",
     "skills", "description", "scrape_note", "extra_fields", "content_hash",
     "first_seen_at", "last_seen_at", "is_stale", "stale_since",
-    "checked_at", "expired_at", "expired_reason",
+    "checked_at", "expired_at", "expired_reason", "city", "country", "timezone", "workplace",
 )
 
 

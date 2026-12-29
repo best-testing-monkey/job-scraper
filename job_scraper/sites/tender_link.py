@@ -125,15 +125,12 @@ class TenderLinkAdapter(SiteAdapter):
         if not workplace_nl:
             return None
         workplace_lower = workplace_nl.lower()
-        if "hybride" in workplace_lower or "hybrid" in workplace_lower:
+        if any(word in workplace_lower for word in ("hybride", "hybrid", "deels", "gedeeltelijk")):
             return "Hybrid"
-        elif (
-            "remote" in workplace_lower
-            or "thuiswerken" in workplace_lower
-            or "volledig remote" in workplace_lower
-            or "deels thuiswerken" in workplace_lower
-        ):
+        elif "volledig" in workplace_lower or "remote" in workplace_lower:
             return "Fully Remote"
+        elif "thuiswerken" in workplace_lower:
+            return "Hybrid"
         elif "op locatie" in workplace_lower or "ter plaatse" in workplace_lower or "on-site" in workplace_lower:
             return "On-site"
         else:

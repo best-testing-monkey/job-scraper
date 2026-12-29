@@ -86,13 +86,20 @@ Examples: `pro_act.py` (static HTML), `sevenstars.py` (stealth, pagination),
 
 Set `workplace` with `classify_workplace()`.
 
-- It reads English only. Translate Dutch or German terms first (`hybride`,
-  `op locatie`, `thuiswerken`).
+- It reads English and the common Dutch terms. "Thuiswerken" alone is hybrid.
+  Translate German terms first.
 - Use a structured signal (location, badge, JSON-LD). Avoid searching the whole
   description: "not a remote position" would count as remote.
 - No signal means `None`. Only a remote-only site may default to
   `"Fully Remote"`.
 - Check real pages for every place the site states it, not just the first.
+
+### City, country, timezone
+
+Put the place in `location`; the pipeline derives `city`, `country` and
+`timezone` from it (`core/location.py`, `jobstore/places.py`). Set `country` in
+the adapter only when the site states it apart from the location text, and
+`timezone` only when it states one apart from it.
 
 ### Class settings
 

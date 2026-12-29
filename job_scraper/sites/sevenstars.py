@@ -88,13 +88,13 @@ class SevenstarsAdapter(SiteAdapter):
 
         # Normalize Dutch workplace keywords to English for classify_workplace
         # Must be done before passing to classify_workplace since it only recognizes English
+        # First match wins: partial before the bare "thuiswerken".
         normalized_keywords = {
             r"\bhybride\b": "Hybrid",
-            r"\bhybride\s+werken\b": "Hybrid",
-            r"\bthuis(?:werken|werk)\b": "Fully Remote",  # thuiswerken/thuiswerk
-            r"\bvolledig\s+remote\b": "Fully Remote",
-            r"\bwerken\s+vanuit\s+huis\b": "Fully Remote",
-            r"\bdeels\s+thuiswerken\b": "Hybrid",
+            r"\b(deels|gedeeltelijk)\s+thuiswerken\b": "Hybrid",
+            r"\bvolledig\s+(remote|thuis\w*)\b": "Fully Remote",
+            r"\bthuis(?:werken|werk)\b": "Hybrid",
+            r"\bwerken\s+vanuit\s+huis\b": "Hybrid",
             r"\bop\s+locatie\b": "On-site",
         }
 
@@ -113,6 +113,7 @@ class SevenstarsAdapter(SiteAdapter):
         description = None
         posted_date = None
         location = None
+        country = None
         rate = None
 
         script_tags = soup.find_all("script", {"type": "application/ld+json"})
@@ -133,6 +134,7 @@ class SevenstarsAdapter(SiteAdapter):
                         address = job_location.get("address", {})
                         if isinstance(address, dict):
                             location = address.get("addressLocality")
+                            country = address.get("addressCountry")
 
                     base_salary = data.get("baseSalary", {})
                     if isinstance(base_salary, dict):
@@ -167,6 +169,7 @@ class SevenstarsAdapter(SiteAdapter):
             source_url=stub.detail_url,
             title=title or "",
             location=location,
+            country=country if isinstance(country, str) else None,
             workplace=workplace,
             hours=hours,
             duration=duration,

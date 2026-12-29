@@ -21,6 +21,10 @@ class JobPosting:
     status: str | None = None
     location: str | None = None
     workplace: str | None = None
+    # Derived from location (core/location.py); not part of content_hash.
+    city: str | None = None
+    country: str | None = None  # ISO-2
+    timezone: str | None = None  # standard UTC offsets, e.g. "UTC+1"
     hours: str | None = None
     rate: str | None = None
     duration: str | None = None

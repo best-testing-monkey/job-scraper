@@ -4,9 +4,12 @@ FULLY_REMOTE = "Fully Remote"
 HYBRID = "Hybrid"
 ON_SITE = "On-site"
 
-_HYBRID_RE = re.compile(r"\bhybrid\b", re.IGNORECASE)
-_ON_SITE_RE = re.compile(r"\bon[\s-]?site\b", re.IGNORECASE)
-_REMOTE_RE = re.compile(r"\b(fully[\s-]?remote|100%\s*remote|remote)\b", re.IGNORECASE)
+# English and Dutch. "Thuiswerken" alone means working from home part of the week.
+_HYBRID_RE = re.compile(
+    r"\b(hybrid|hybride|(deels|gedeeltelijk)\s+(thuis|remote)\w*)\b", re.IGNORECASE)
+_ON_SITE_RE = re.compile(r"\b(on[\s-]?site|op\s+locatie)\b", re.IGNORECASE)
+_REMOTE_RE = re.compile(r"\b(remote|volledig\s+thuis\w*)\b", re.IGNORECASE)
+_HOME_RE = re.compile(r"\bthuiswerk(en)?\b", re.IGNORECASE)
 
 
 def classify_workplace(*texts: str | None) -> str | None:
@@ -28,4 +31,6 @@ def classify_workplace(*texts: str | None) -> str | None:
         return ON_SITE
     if _REMOTE_RE.search(combined):
         return FULLY_REMOTE
+    if _HOME_RE.search(combined):
+        return HYBRID
     return None
